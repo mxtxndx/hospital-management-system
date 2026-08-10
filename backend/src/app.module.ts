@@ -1,0 +1,34 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './users/users.module';
+import { PatientsModule } from './patients/patients.module';
+import { DoctorsModule } from './doctors/doctors.module';
+import { AppointmentsModule } from './appointments/appointments.module';
+import { MedicalRecordsModule } from './medical-records/medical-records.module';
+import { BillingModule } from './billing/billing.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { AuditModule } from './audit/audit.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env.local',
+    }),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    PatientsModule,
+    DoctorsModule,
+    AppointmentsModule,
+    MedicalRecordsModule,
+    BillingModule,
+    InventoryModule,
+    AuditModule,
+  ],
+  controllers: [],
+  providers: [],
+})
+export class AppModule {}
