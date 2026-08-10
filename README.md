@@ -11,6 +11,7 @@ This repository is intended to show full-stack/backend engineering depth, not ju
 - **NestJS backend modules** for auth, users, patients, doctors, appointments, medical records, billing, inventory, audit logging, and Prisma data access.
 - **React + TypeScript frontend** with authenticated layout, dashboard flow, API service layer, and typed application models.
 - **Operational documentation** included in `ARCHITECTURE.md`, `SETUP.md`, `PROJECT-SUMMARY.md`, `QUICK-REFERENCE.md`, and `INDEX.md`.
+- **Database schema documentation** with an ER diagram and design notes in [`docs/database-schema.md`](docs/database-schema.md).
 - **Safe public setup pattern** using `.env.example` files while keeping local `.env.local` files out of Git.
 
 ## 🏥 Features
