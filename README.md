@@ -2,6 +2,10 @@
 
 A modern, secure, and scalable Hospital Management System built with **NestJS**, **React**, **TypeScript**, **Prisma**, and **PostgreSQL**.
 
+## Screenshot
+
+![HMS login screen](docs/screenshots/hms-login.png)
+
 ## Engineering Evidence
 
 This repository is intended to show full-stack/backend engineering depth, not just a UI concept:
