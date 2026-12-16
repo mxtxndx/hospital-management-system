@@ -546,7 +546,22 @@ test("clinical access and revocation", async (t) => {
     ops.salary({ ...pay, period: "2031-02", deductions: 101 }),
     /exceed/,
   );
+  assert.deepEqual(await api("/operations/my-pay", 200), []);
   await ops.reviewSalary(salary.id, { status: "APPROVED" });
+  assert.equal((await api("/operations/my-pay", 200))[0].id, salary.id);
+  await api("/operations/payroll", 403);
+  const self = {
+    category: "Personal",
+    starts: "2099-03-02T00:00:00Z",
+    ends: "2099-03-03T00:00:00Z",
+  };
+  await api("/operations/my-leave", 400, { ...self, userId: other.id });
+  const applied = await api("/operations/my-leave", 201, self);
+  assert.equal(applied.userId, doc.userId);
+  assert.ok(
+    (await api("/operations/my-leave", 200)).some((r) => r.id === applied.id),
+  );
+  await api("/operations/my-shifts", 200);
   await assert.rejects(ops.reviewSalary(salary.id, { status: "REJECTED" }));
   const invoice = await ops.invoice({
     purchaseId: purchase.id,

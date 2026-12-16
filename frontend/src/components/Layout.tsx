@@ -62,9 +62,16 @@ const sections = [
       "dashboard/forecast",
     ],
   ],
+  [
+    "My work",
+    ["operations/my-shifts", "operations/my-leave", "operations/my-pay"],
+  ],
   ["Administration", ["users", "dashboard/links", "dashboard/audit"]],
 ] as const;
 const titles: Record<string, string> = {
+  "operations/my-shifts": "My shifts",
+  "operations/my-leave": "My leave",
+  "operations/my-pay": "My pay",
   "": "Overview",
   appointments: "Appointments",
   visits: "Visit queue",
@@ -198,6 +205,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   };
   const allowed = (p: string) =>
     p === "" ||
+    (user.role !== "PATIENT" && p.startsWith("operations/my-")) ||
     (user.role === "ADMIN" &&
       ![
         "dashboard/portal",

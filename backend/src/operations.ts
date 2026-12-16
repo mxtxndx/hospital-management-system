@@ -44,6 +44,11 @@ class Decision {
   ])
   status!: string;
 }
+class SelfLeave {
+  @Length(1, 80) category!: string;
+  @IsISO8601({ strict: true }) starts!: string;
+  @IsISO8601({ strict: true }) ends!: string;
+}
 class LeaveRequest {
   @IsUUID() userId!: string;
   @Length(1, 80) category!: string;
@@ -76,6 +81,45 @@ class Drawer {
 export class OperationsController {
   constructor(private db: PrismaService) {}
 
+  @Get("my-leave") myLeave(@Req() req: any) {
+    return this.db.staffLeave.findMany({
+      where: { userId: req.user.id },
+      select: {
+        id: true,
+        category: true,
+        starts: true,
+        ends: true,
+        status: true,
+      },
+      orderBy: { starts: "desc" },
+    });
+  }
+  @Post("my-leave") applyLeave(@Req() req: any, @Body() input: SelfLeave) {
+    if (!input.category.trim()) throw new ConflictException("Enter a category");
+    return this.requestLeave({ ...input, userId: req.user.id });
+  }
+  @Get("my-shifts") myShifts(@Req() req: any) {
+    return this.db.shift.findMany({
+      where: { userId: req.user.id, ends: { gt: new Date() } },
+      select: { id: true, department: true, starts: true, ends: true },
+      orderBy: { starts: "asc" },
+    });
+  }
+  @Get("my-pay") myPay(@Req() req: any) {
+    return this.db.payroll.findMany({
+      where: { userId: req.user.id, status: "APPROVED" },
+      select: {
+        id: true,
+        period: true,
+        base: true,
+        allowances: true,
+        deductions: true,
+        net: true,
+        status: true,
+      },
+      orderBy: { period: "desc" },
+    });
+  }
   @Get("leave") leaveList() {
     return this.db.staffLeave.findMany({
       include: { user: { select: { name: true } } },

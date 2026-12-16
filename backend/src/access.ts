@@ -143,6 +143,12 @@ export class Access extends AuthGuard("jwt") {
       ["close", "closeouts"].includes(method)
     )
       allowed = true;
+    if (
+      resource === "operations" &&
+      user.role !== "PATIENT" &&
+      ["myLeave", "myShifts", "applyLeave", "myPay"].includes(method)
+    )
+      allowed = true;
     if (resource === "auth" && method === "changePassword") allowed = true;
     if (resource === "summary" && method === "logout") allowed = true;
     if (

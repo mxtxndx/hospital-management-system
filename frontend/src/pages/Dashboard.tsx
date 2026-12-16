@@ -20,6 +20,9 @@ import { useLocation } from "react-router-dom";
 import api from "../services/api";
 
 const forms: Record<string, string[]> = {
+  "operations/my-leave": ["category", "starts", "ends"],
+  "operations/my-shifts": [],
+  "operations/my-pay": [],
   "billing/receipts": [],
   "dashboard/operations": [],
   "dashboard/occupancy": [],
@@ -112,7 +115,8 @@ function View() {
   const fields =
     page === "visits/beds" && !admin
       ? []
-      : ["LAB", "RADIOLOGY", "NURSE"].includes(role) ||
+      : (page !== "operations/my-leave" &&
+            ["LAB", "RADIOLOGY", "NURSE"].includes(role)) ||
           (role === "PHARMACIST" && page === "pharmacy/prescriptions")
         ? []
         : forms[page] || [];
@@ -306,15 +310,19 @@ function View() {
   return (
     <Stack spacing={6} py={6}>
       <Heading textTransform="capitalize">
-        {role === "LAB"
-          ? "Lab worklist"
-          : role === "RADIOLOGY"
-            ? "Imaging worklist"
-            : page === "dashboard"
-              ? "Hospital overview"
-              : label(page.split("/").pop()!)}
+        {page.startsWith("operations/my-")
+          ? label(page.split("/").pop()!.replace("-", " "))
+          : role === "LAB"
+            ? "Lab worklist"
+            : role === "RADIOLOGY"
+              ? "Imaging worklist"
+              : page === "dashboard"
+                ? "Hospital overview"
+                : label(page.split("/").pop()!)}
       </Heading>
       {[
+        "operations/my-pay",
+        "operations/my-shifts",
         "operations/payroll",
         "operations/payables",
         "operations/settlements",
@@ -378,6 +386,11 @@ function View() {
             </Button>
           </Box>
         </>
+      )}
+      {page === "operations/my-pay" && (
+        <Text>
+          Approved pay statements only. Approval does not confirm transfer.
+        </Text>
       )}
       {page === "operations/payroll" && (
         <Text>
