@@ -52,6 +52,17 @@ class Salary {
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) allowances!: number;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) deductions!: number;
 }
+class SupplierAmount {
+  @Length(1, 120) reference!: string;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) amount!: number;
+}
+class SupplierInvoiceInput extends SupplierAmount {
+  @IsUUID() purchaseId!: string;
+  @IsISO8601({ strict: true }) due!: string;
+}
+class SupplierPaymentInput extends SupplierAmount {
+  @IsUUID() invoiceId!: string;
+}
 @Controller("operations")
 export class OperationsController {
   constructor(private db: PrismaService) {}
@@ -160,6 +171,85 @@ export class OperationsController {
     return result;
   }
 
+  @Get("received") async received() {
+    const purchases = await this.db.purchase.findMany({
+      where: { status: "RECEIVED", invoice: null },
+      include: { item: true },
+    });
+    return purchases.map((p) => ({
+      id: p.id,
+      name:
+        p.supplier + " · " + p.item.name + " × " + p.quantity + " · " + p.id,
+    }));
+  }
+  @Post("payables") async invoice(@Body() data: SupplierInvoiceInput) {
+    if (
+      !(await this.db.purchase.findFirst({
+        where: { id: data.purchaseId, status: "RECEIVED", invoice: null },
+      }))
+    )
+      throw new ConflictException(
+        "Choose a received purchase without an invoice",
+      );
+    return this.db.supplierInvoice.create({
+      data: { ...data, due: new Date(data.due) },
+    });
+  }
+  @Get("payables") async payables() {
+    const rows = await this.db.supplierInvoice.findMany({
+      orderBy: { due: "asc" },
+      include: { purchase: true },
+    });
+    return rows.map((i) => ({
+      id: i.id,
+      name: i.purchase.supplier + " · " + i.reference,
+      amount: i.amount,
+      paid: i.paid,
+      balance: i.amount.minus(i.paid),
+      due: i.due.toISOString().slice(0, 10),
+      status: i.amount.equals(i.paid)
+        ? "SETTLED"
+        : i.due.toISOString().slice(0, 10) <
+            new Date().toISOString().slice(0, 10)
+          ? "OVERDUE"
+          : "OPEN",
+    }));
+  }
+  @Get("settlements") async settlements() {
+    const rows = await this.db.supplierPayment.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { invoice: { include: { purchase: true } } },
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      supplier: p.invoice.purchase.supplier,
+      invoice: p.invoice.reference,
+      amount: p.amount,
+      reference: p.reference,
+      createdAt: p.createdAt,
+    }));
+  }
+  @Post("settlements") async settle(@Body() data: SupplierPaymentInput) {
+    return this.db
+      .$transaction(async (tx) => {
+        const invoice = await tx.supplierInvoice.findUniqueOrThrow({
+          where: { id: data.invoiceId },
+        });
+        if (invoice.paid.plus(data.amount).gt(invoice.amount))
+          throw new ConflictException("Payment exceeds outstanding balance");
+        const result = await tx.supplierInvoice.updateMany({
+          where: { id: invoice.id, paid: invoice.paid },
+          data: { paid: { increment: data.amount } },
+        });
+        if (!result.count) throw new ConflictException("Refresh the balance");
+        return tx.supplierPayment.create({ data });
+      })
+      .catch((e) => {
+        if (e.code === "P2002")
+          throw new ConflictException("Payment reference already recorded");
+        throw e;
+      });
+  }
   @Post("shifts") shift(@Body() input: Shift) {
     const starts = new Date(input.starts),
       ends = new Date(input.ends);

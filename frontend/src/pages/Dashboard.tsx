@@ -33,6 +33,8 @@ const forms: Record<string, string[]> = {
     "allowances",
     "deductions",
   ],
+  "operations/payables": ["purchaseId", "reference", "amount", "due"],
+  "operations/settlements": ["invoiceId", "reference", "amount"],
   "operations/shifts": ["userId", "department", "starts", "ends"],
   "operations/purchases": ["itemId", "supplier", "quantity"],
   "dashboard/portal": ["doctorId", "date"],
@@ -71,6 +73,7 @@ const types: Record<string, string> = {
   deductions: "number",
   starts: "datetime-local",
   ends: "datetime-local",
+  due: "date",
   expiry: "date",
   quantity: "number",
   age: "number",
@@ -127,13 +130,18 @@ function View() {
       }),
       ...requests.map((f) =>
         api.get(
-          page === "dashboard/portal"
-            ? "/dashboard/directory"
-            : (f === "billId"
-                ? "/operations/"
-                : f === "itemId" || page.startsWith("pharmacy/")
-                  ? "/pharmacy/"
-                  : "/") + (f === "batchId" ? "batches" : f.replace("Id", "s")),
+          f === "purchaseId"
+            ? "/operations/received"
+            : f === "invoiceId"
+              ? "/operations/payables"
+              : page === "dashboard/portal"
+                ? "/dashboard/directory"
+                : (f === "billId"
+                    ? "/operations/"
+                    : f === "itemId" || page.startsWith("pharmacy/")
+                      ? "/pharmacy/"
+                      : "/") +
+                  (f === "batchId" ? "batches" : f.replace("Id", "s")),
           {
             params: {
               take: 100,
@@ -278,6 +286,8 @@ function View() {
       </Heading>
       {[
         "operations/payroll",
+        "operations/payables",
+        "operations/settlements",
         "dashboard/cashbook",
         "dashboard/operations",
         "dashboard/reports",
@@ -300,6 +310,8 @@ function View() {
       )}
       {[
         "operations/payroll",
+        "operations/payables",
+        "operations/settlements",
         "dashboard/cashbook",
         "dashboard/operations",
         "dashboard/forecast",
@@ -413,21 +425,23 @@ function View() {
                     <Select required name={f} placeholder="Choose">
                       {options[f]
                         .filter((o) =>
-                          f === "batchId"
-                            ? o.state !== "Expired" && o.quantity > 0
-                            : f === "prescriptionId"
-                              ? o.remaining > 0
-                              : [
-                                    "operations/shifts",
-                                    "operations/leave",
-                                    "operations/payroll",
-                                  ].includes(page)
-                                ? o.role !== "PATIENT"
-                                : f !== "userId" ||
-                                  o.role ===
-                                    (page === "dashboard/links"
-                                      ? "PATIENT"
-                                      : "DOCTOR"),
+                          f === "invoiceId"
+                            ? o.status !== "SETTLED"
+                            : f === "batchId"
+                              ? o.state !== "Expired" && o.quantity > 0
+                              : f === "prescriptionId"
+                                ? o.remaining > 0
+                                : [
+                                      "operations/shifts",
+                                      "operations/leave",
+                                      "operations/payroll",
+                                    ].includes(page)
+                                  ? o.role !== "PATIENT"
+                                  : f !== "userId" ||
+                                    o.role ===
+                                      (page === "dashboard/links"
+                                        ? "PATIENT"
+                                        : "DOCTOR"),
                         )
                         .map((o) => (
                           <option key={o.id} value={o.id}>
@@ -437,7 +451,7 @@ function View() {
                               o.email ||
                               o.directions ||
                               o.expiry}{" "}
-                            {o.remaining ?? o.quantity}
+                            {o.remaining ?? o.quantity ?? o.balance}
                           </option>
                         ))}
                     </Select>

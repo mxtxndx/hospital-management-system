@@ -418,6 +418,30 @@ test("clinical access and revocation", async (t) => {
   );
   await ops.reviewSalary(salary.id, { status: "APPROVED" });
   await assert.rejects(ops.reviewSalary(salary.id, { status: "REJECTED" }));
+  const invoice = await ops.invoice({
+    purchaseId: purchase.id,
+    reference: randomUUID(),
+    amount: 43.25,
+    due: "2030-01-01",
+  });
+  const payment = {
+    invoiceId: invoice.id,
+    reference: randomUUID(),
+    amount: 10,
+  };
+  await ops.settle(payment);
+  await assert.rejects(ops.settle(payment), /already recorded/);
+  await oneWinner(() =>
+    ops.settle({ ...payment, reference: randomUUID(), amount: 33.25 }),
+  );
+  assert.equal(
+    (await ops.payables()).find((r) => r.id === invoice.id).status,
+    "SETTLED",
+  );
+  assert.equal(
+    await db.supplierPayment.count({ where: { invoiceId: invoice.id } }),
+    2,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
