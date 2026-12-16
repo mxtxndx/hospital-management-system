@@ -960,6 +960,32 @@ test("clinical access and revocation", async (t) => {
     },
   });
   assert.deepEqual(await free(), []);
+  const portalCandidate = await db.appointment.findFirstOrThrow({
+    where: {
+      doctorId: doc.id,
+      patientId: mine.id,
+      status: "BOOKED",
+      date: { gt: new Date() },
+    },
+  });
+  const patientMove = (id, previous) =>
+    summary.moveBooking({ user: { role: "PATIENT", id } }, portalCandidate.id, {
+      previous: previous.toISOString(),
+      date: startSlot.toISOString(),
+    });
+  await assert.rejects(patientMove(other.id, portalCandidate.date));
+  await assert.rejects(
+    patientMove(user.id, new Date(+portalCandidate.date + 1)),
+  );
+  await assert.rejects(patientMove(user.id, portalCandidate.date), /overlaps/);
+  assert.deepEqual(
+    (
+      await db.appointment.findUniqueOrThrow({
+        where: { id: portalCandidate.id },
+      })
+    ).date,
+    portalCandidate.date,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

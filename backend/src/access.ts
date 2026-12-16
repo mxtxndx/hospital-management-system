@@ -27,6 +27,9 @@ class AuditFilter {
 class Cancellation {
   @IsISO8601({ strict: true }) date!: string;
 }
+class MoveRequest extends Cancellation {
+  @IsISO8601({ strict: true }) previous!: string;
+}
 class BookingRequest {
   @IsUUID() doctorId!: string;
   @IsISO8601({ strict: true }) date!: string;
@@ -120,6 +123,7 @@ export class Access extends AuthGuard("jwt") {
         "portal",
         "book",
         "cancelBooking",
+        "moveBooking",
         "directory",
         "availability",
         "details",
@@ -507,6 +511,23 @@ export class Summary {
         user: { select: { name: true } },
       },
     });
+  }
+  @Post("portal/:id/move") async moveBooking(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: MoveRequest,
+  ) {
+    if (req.user.role !== "PATIENT") throw new UnauthorizedException();
+    const date = new Date(input.date),
+      previous = new Date(input.previous);
+    if (+date <= Date.now() || +date === +previous)
+      throw new ConflictException("Choose a different future time");
+    const moved = await schedule(this.db, {
+      id,
+      date,
+      owner: { accountId: req.user.id, date: previous },
+    });
+    return { id: moved.id, date: moved.date };
   }
   @Post("portal/:id/cancel")
   async cancelBooking(

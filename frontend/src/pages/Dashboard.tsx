@@ -1240,38 +1240,91 @@ function View() {
                       {r.type === "Appointment" &&
                         r.status === "BOOKED" &&
                         Date.parse(r.date) > Date.now() && (
-                          <Button
-                            isDisabled={busy}
-                            onClick={async () => {
-                              if (
-                                !confirm(
-                                  "Cancel appointment with " +
-                                    r.doctor +
-                                    " on " +
-                                    new Date(r.date).toLocaleString() +
-                                    "?",
+                          <>
+                            {" "}
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                const date = new Date(
+                                  String(
+                                    new FormData(e.currentTarget).get(
+                                      "replacement",
+                                    ),
+                                  ),
+                                );
+                                if (
+                                  !confirm(
+                                    "Move appointment with " +
+                                      r.doctor +
+                                      " to " +
+                                      date.toLocaleString() +
+                                      "?",
+                                  )
                                 )
-                              )
-                                return;
-                              setBusy(true);
-                              setError("");
-                              try {
-                                await api.post(
-                                  "/dashboard/portal/" + r.id + "/cancel",
-                                  { date: r.date },
-                                );
-                                reload((n) => n + 1);
-                              } catch {
-                                setError(
-                                  "Cancellation unconfirmed. Refresh and check your bookings.",
-                                );
-                              } finally {
-                                setBusy(false);
-                              }
-                            }}
-                          >
-                            Cancel appointment
-                          </Button>
+                                  return;
+                                setBusy(true);
+                                setError("");
+                                try {
+                                  await api.post(
+                                    "/dashboard/portal/" + r.id + "/move",
+                                    {
+                                      date: date.toISOString(),
+                                      previous: r.date,
+                                    },
+                                  );
+                                  reload((n) => n + 1);
+                                } catch {
+                                  setError(
+                                    "Move unconfirmed. Refresh to check the original time and availability.",
+                                  );
+                                } finally {
+                                  setBusy(false);
+                                }
+                              }}
+                            >
+                              <Input
+                                required
+                                name="replacement"
+                                type="datetime-local"
+                                aria-label="New appointment time"
+                              />
+                              <Button type="submit" isDisabled={busy}>
+                                Move appointment
+                              </Button>
+                            </form>
+                            <Button
+                              isDisabled={busy}
+                              onClick={async () => {
+                                if (
+                                  !confirm(
+                                    "Cancel appointment with " +
+                                      r.doctor +
+                                      " on " +
+                                      new Date(r.date).toLocaleString() +
+                                      "?",
+                                  )
+                                )
+                                  return;
+                                setBusy(true);
+                                setError("");
+                                try {
+                                  await api.post(
+                                    "/dashboard/portal/" + r.id + "/cancel",
+                                    { date: r.date },
+                                  );
+                                  reload((n) => n + 1);
+                                } catch {
+                                  setError(
+                                    "Cancellation unconfirmed. Refresh and check your bookings.",
+                                  );
+                                } finally {
+                                  setBusy(false);
+                                }
+                              }}
+                            >
+                              Cancel appointment
+                            </Button>
+                          </>
                         )}
                     </Td>
                   )}

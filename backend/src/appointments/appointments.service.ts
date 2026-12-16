@@ -100,7 +100,11 @@ export class AppointmentsService {
 }
 
 type Booking = { date: Date; duration?: number } & (
-  | { id: string; expectedUpdate?: string }
+  | {
+      id: string;
+      expectedUpdate?: string;
+      owner?: { accountId: string; date: Date };
+    }
   | { doctorId: string; patientId: string; notes?: string }
 );
 export async function schedule(db: PrismaService, input: Booking) {
@@ -120,6 +124,12 @@ export async function schedule(db: PrismaService, input: Booking) {
             ? await tx.appointment.findUnique({
                 where: {
                   id: input.id,
+                  ...(input.owner
+                    ? {
+                        patient: { accountId: input.owner.accountId },
+                        date: { equals: input.owner.date, gt: new Date() },
+                      }
+                    : {}),
                   status: "BOOKED",
                   updatedAt: input.expectedUpdate
                     ? new Date(input.expectedUpdate)

@@ -109,6 +109,21 @@ test("live patient export and booking, then administrator registration, booking 
       }),
     ).toBe(1);
     page.once("dialog", (dialog) => dialog.accept());
+    await page.getByLabel("New appointment time").fill("2099-02-01T10:00");
+    await page.getByRole("button", { name: "Move appointment" }).click();
+    await expect
+      .poll(
+        async () =>
+          await db.appointment.count({
+            where: {
+              patientId: patient.id,
+              date: new Date("2099-02-01T07:00:00Z"),
+            },
+          }),
+      )
+      .toBe(1);
+    await expect(page.getByLabel("New appointment time")).toHaveValue("");
+    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Cancel appointment" }).click();
     await expect(page.getByRole("cell", { name: "CANCELLED" })).toBeVisible();
     const download = page.waitForEvent("download");
