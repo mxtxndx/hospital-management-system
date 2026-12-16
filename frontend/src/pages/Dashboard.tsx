@@ -63,6 +63,8 @@ function View() {
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
+  const [patientSearch, setPatientSearch]=useState("")
+  const [editing,setEditing]=useState<any>(null)
   const fields = forms[page] || [];
   useEffect(() => {
     let live = true;
@@ -75,7 +77,7 @@ function View() {
           page === "patients" ? { skip: offset, take: 25, search } : undefined,
       }),
       ...requests.map((f) =>
-        api.get("/" + f.replace("Id", "s"), { params: { take: 100 } }),
+        api.get("/" + f.replace("Id", "s"), { params: { take: 100, search: f==="patientId"?patientSearch:undefined } }),
       ),
     ])
       .then(([res, ...refs]) => {
@@ -95,7 +97,7 @@ function View() {
     return () => {
       live = false;
     };
-  }, [page, revision, offset, search]);
+  }, [page, revision, offset, search,patientSearch]);
   async function save(form: HTMLFormElement, url: string, patch = false) {
     setBusy(true);
     setError("");
@@ -109,8 +111,8 @@ function View() {
       delete body.description;
     }
     try {
-      await api.request({ url, method: patch ? "PATCH" : "POST", data: body });
-      form.reset();
+      await api.request({ url, method: editing?"PUT":patch ? "PATCH" : "POST", data: body });
+      setEditing(null);form.reset();
       reload((x) => x + 1);
     } catch {
       setError("Unable to save. Check the values and refresh before retrying.");
@@ -171,17 +173,18 @@ function View() {
           ))}
         </SimpleGrid>
       )}
-      {data &&
+      {fields.includes("patientId")&&<Input value={patientSearch} placeholder="Find patient by name or contact" onChange={e=>setPatientSearch(e.target.value)}/>}
+      {data && !(role==="DOCTOR" && page==="appointments") &&
         fields.length > 0 &&
         (admin ||
           (page !== "doctors" &&
             (page !== "patients" || role === "RECEPTIONIST"))) && (
-          <form
+          <form key={editing?.id||"new"}
             onSubmit={(e) => {
               e.preventDefault();
               save(
                 e.currentTarget,
-                page === "users" ? "/auth/register" : "/" + page,
+                editing?"/patients/"+editing.id:page === "users" ? "/auth/register" : "/" + page,
               );
             }}
           >
@@ -210,17 +213,17 @@ function View() {
                     <Input
                       required
                       name={f}
-                      type={types[f] || "text"}
+                      defaultValue={editing?.[f]} type={types[f] || "text"}
                       step={f === "amount" ? ".01" : undefined}
                     />
                   )}
                 </label>
               ))}
               <Button type="submit" colorScheme="teal" isDisabled={busy}>
-                Create
+                {editing?"Save changes":"Create"}
               </Button>
             </SimpleGrid>
-          </form>
+          {editing&&<Button onClick={()=>setEditing(null)}>Cancel edit</Button>}</form>
         )}
       {page === "patients" && (
         <Input
@@ -237,7 +240,7 @@ function View() {
           <Table>
             <Thead>
               <Tr>
-                {cols.map((k) => (
+                {page==="patients"&&role!=="DOCTOR"&&<Th>Actions</Th>}{cols.map((k) => (
                   <Th key={k}>{label(k)}</Th>
                 ))}
                 {action && <Th>Update</Th>}
@@ -246,6 +249,7 @@ function View() {
             <Tbody>
               {rows.map((r) => (
                 <Tr key={r.id}>
+{page==="patients"&&role!=="DOCTOR"&&<Td><Button onClick={()=>setEditing(r)}>Edit</Button></Td>}
                   {cols.map((k) => (
                     <Td key={k}>
                       {r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
