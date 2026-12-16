@@ -1,0 +1,3 @@
+CREATE TABLE "Batch"(id TEXT PRIMARY KEY,"itemId" TEXT NOT NULL REFERENCES "InventoryItem"(id),lot TEXT NOT NULL,quantity INT NOT NULL CHECK(quantity>=0),expiry TIMESTAMP(3) NOT NULL,"receivedBy" TEXT NOT NULL,UNIQUE("itemId",lot));
+CREATE TABLE "Prescription"(id TEXT PRIMARY KEY,"itemId" TEXT NOT NULL REFERENCES "InventoryItem"(id),"visitId" TEXT NOT NULL REFERENCES "Visit"(id),"authorId" TEXT NOT NULL,directions TEXT NOT NULL,quantity INT NOT NULL,remaining INT NOT NULL CHECK(remaining>=0));
+CREATE TABLE "Dispensing"(id TEXT PRIMARY KEY,"batchId" TEXT NOT NULL REFERENCES "Batch"(id),"prescriptionId" TEXT NOT NULL REFERENCES "Prescription"(id),"actorId" TEXT NOT NULL,quantity INT NOT NULL CHECK(quantity>0),"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);

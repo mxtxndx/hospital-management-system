@@ -144,6 +144,8 @@ model Attachment {
 }
 
 model InventoryItem {
+ batches Batch[]
+ prescriptions Prescription[]
   id              String   @id @default(uuid())
   name            String   @unique
   stock           Int
@@ -217,6 +219,7 @@ model Payment {
 }
 
 model Visit {
+ prescriptions Prescription[]
  bed String? @unique
  id String @id @default(uuid())
  ticket Int @unique @default(autoincrement())
@@ -236,5 +239,39 @@ model VisitEvent {
  actorId String
  kind String
  note String
+ createdAt DateTime @default(now())
+}
+
+model Batch {
+ id String @id @default(uuid())
+ itemId String
+ item InventoryItem @relation(fields:[itemId],references:[id])
+ lot String
+ quantity Int
+ expiry DateTime
+ receivedBy String
+ fills Dispensing[]
+ @@unique([itemId,lot])
+}
+model Prescription {
+ id String @id @default(uuid())
+ itemId String
+ item InventoryItem @relation(fields:[itemId],references:[id])
+ visitId String
+ visit Visit @relation(fields:[visitId],references:[id])
+ authorId String
+ directions String
+ quantity Int
+ remaining Int
+ fills Dispensing[]
+}
+model Dispensing {
+ id String @id @default(uuid())
+ batchId String
+ batch Batch @relation(fields:[batchId],references:[id])
+ prescriptionId String
+ prescription Prescription @relation(fields:[prescriptionId],references:[id])
+ actorId String
+ quantity Int
  createdAt DateTime @default(now())
 }

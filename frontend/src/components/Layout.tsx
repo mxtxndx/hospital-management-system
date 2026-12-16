@@ -33,7 +33,7 @@ const sections = [
   [
     "Operations",
     [
-      "inventory",
+      "inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing",
       "billing",
       "billing/receipts",
       "dashboard/operations",
@@ -49,7 +49,7 @@ const titles: Record<string, string> = {
   patients: "Patients",
   doctors: "Doctors",
   "medical-records": "Clinical records",
-  inventory: "Inventory",
+  inventory: "Inventory","pharmacy/batches":"Stock batches","pharmacy/prescriptions":"Prescriptions","pharmacy/dispensing":"Dispensing",
   billing: "Invoices",
   "billing/receipts": "Receipts",
   "dashboard/operations": "Reports",
@@ -60,10 +60,10 @@ const titles: Record<string, string> = {
   "dashboard/portal": "My care",
 };
 const roles: Record<string, string[]> = {
-  DOCTOR: ["appointments", "visits", "patients", "doctors", "medical-records"],
+  DOCTOR: ["pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
   RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
   NURSE:["visits"],
-  PHARMACIST: ["inventory"],
+  PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
   PATIENT: ["dashboard/portal"],
 };
 const icons: Record<string, typeof MdPeople> = {

@@ -1,3 +1,4 @@
+import {PharmacyController} from './pharmacy'
 import {VisitsController} from './visits'
 import { APP_GUARD } from '@nestjs/core'
 import { Access, Summary } from './access'
@@ -31,7 +32,7 @@ import { AuditModule } from './audit/audit.module';
     InventoryModule,
     AuditModule,
   ],
-  controllers: [Summary,VisitsController],
+  controllers: [Summary,VisitsController,PharmacyController],
   providers: [{provide:APP_GUARD,useClass:Access}],
 })
 export class AppModule {}

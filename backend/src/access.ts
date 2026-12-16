@@ -22,14 +22,14 @@ import { AuditService } from "./audit/audit.service";
 const roles: Record<string, string[]> = {
   NURSE:["visits"],
   RECEPTIONIST: ["visits", "patients", "appointments", "GET doctors"],
-  DOCTOR: [
+  DOCTOR: ["pharmacy",
     "visits",
     "GET patients",
     "GET doctors",
     "appointments",
     "medical-records",
   ],
-  PHARMACIST: ["inventory"],
+  PHARMACIST: ["inventory","pharmacy"],
 };
 @Injectable()
 export class Access extends AuthGuard("jwt") {
@@ -76,6 +76,7 @@ export class Access extends AuthGuard("jwt") {
       user.role === "PATIENT"
     )
       allowed = true;
+    if(resource==="pharmacy"&&method==="visits"&&user.role==="PHARMACIST") allowed=false;
     if (resource === "summary" && method === "logout") allowed = true;
     if (
       user.role === "DOCTOR" &&

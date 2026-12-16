@@ -29,6 +29,9 @@ const forms: Record<string, string[]> = {
   doctors: ["userId", "specialization"],
   appointments: ["patientId", "doctorId", "date"],
   "medical-records": ["patientId", "doctorId", "diagnosis", "prescription"],
+  "pharmacy/batches":["itemId","lot","expiry","quantity"],
+ "pharmacy/prescriptions":["visitId","itemId","quantity","directions"],
+ "pharmacy/dispensing":["prescriptionId","batchId","quantity"],
   inventory: ["name", "stock", "lowStockAlert"],
   billing: ["patientId", "description", "amount"],
   users: ["name", "email", "password", "role"],
@@ -40,7 +43,7 @@ const label = (key: string) =>
     .replace(/([A-Z])/g, " $1")
     .replace(/[-/]/g, " ");
 const types: Record<string, string> = {
-  age: "number",
+  expiry:"date",quantity:"number",age: "number",
   stock: "number",
   amount: "number",
   lowStockAlert: "number",
@@ -64,7 +67,7 @@ function View() {
   const [offset, setOffset] = useState(0);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
-  const fields = role==="NURSE"?[]:forms[page] || [];
+  const fields = role==="NURSE"||role==="PHARMACIST"&&page==="pharmacy/prescriptions"?[]:forms[page] || [];
   useEffect(() => {
     let live = true;
     setData(null);
@@ -76,7 +79,7 @@ function View() {
           page === "patients" ? { skip: offset, take: 25, search } : undefined,
       }),
       ...requests.map((f) =>
-        api.get("/" + f.replace("Id", "s"), {
+        api.get((page.startsWith("pharmacy/")?"/pharmacy/":"/") + (f==="batchId"?"batches":f.replace("Id", "s")), {
           params: {
             take: 100,
             search: f === "patientId" ? patientSearch : undefined,
@@ -231,7 +234,7 @@ function View() {
                       {options[f]
                         .filter(
                           (o) =>
-                            f !== "userId" ||
+                            f==="batchId"?o.state!=="Expired"&&o.quantity>0:f==="prescriptionId"?o.remaining>0:f !== "userId" ||
                             o.role ===
                               (page === "dashboard/links"
                                 ? "PATIENT"
@@ -240,7 +243,7 @@ function View() {
                         .map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.name || o.user?.name}{" "}
-                            {o.contact || o.specialization || o.email}
+                            {o.contact || o.specialization || o.email || o.directions || o.expiry} {o.remaining??o.quantity}
                           </option>
                         ))}
                     </Select>
