@@ -544,7 +544,28 @@ test("clinical access and revocation", async (t) => {
   assert.equal(corrected.amendments[0].actorId, doc.userId);
   const patientReq = { user };
   assert.equal((await summary.details(patientReq))[0].smsOptIn, false);
+  const { dispatch } = require("./dist/reminder");
+  await summary.contact(patientReq, { contact: "+256700000000" });
+  const sent = [];
+  const sendTest = () =>
+    dispatch(
+      db,
+      booking.id,
+      doc.userId,
+      new Date(+slot + 3600000),
+      async (to, id) => {
+        sent.push([to, id]);
+        return true;
+      },
+    );
+  await assert.rejects(sendTest());
   await summary.setConsent(patientReq, { enabled: true });
+  await oneWinner(sendTest);
+  assert.deepEqual(sent, [["+256700000000", booking.id]]);
+  assert.equal(
+    (await summary.previews()).find((p) => p.id === booking.id).delivery,
+    "Gateway accepted",
+  );
   assert.ok((await summary.previews()).some((p) => p.id === booking.id));
   await summary.setConsent(patientReq, { enabled: false });
   assert.ok(!(await summary.previews()).some((p) => p.id === booking.id));

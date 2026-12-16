@@ -101,6 +101,7 @@ model Doctor {
 }
 
 model Appointment {
+  reminderAttempt ReminderAttempt?
   duration  Int               @default(30)
   id        String            @id @default(uuid())
   patientId String
@@ -441,4 +442,12 @@ model BranchIdentity {
   id        Int      @id
   code      String
   createdAt DateTime @default(now())
+}
+
+model ReminderAttempt {
+ appointmentId String @id
+ appointment Appointment @relation(fields:[appointmentId],references:[id])
+ actorId String
+ state String
+ attemptedAt DateTime @default(now())
 }

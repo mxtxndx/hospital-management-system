@@ -323,15 +323,16 @@ function View() {
       )}
       {page === "dashboard/previews" && (
         <Text>
-          Consenting patients with bookings in the next 24 hours. Preview only.
-          No messages are sent.
+          Consenting patients with bookings in the next 24 hours. Sending
+          requires an enabled SMS gateway. Check uncertain outcomes with the
+          provider.
         </Text>
       )}
       {page === "dashboard/contact" && rows.length === 1 && (
         <Box>
           <Text>
             Optional appointment reminders by SMS. Changing your contact resets
-            this choice. Delivery is currently disabled.
+            this choice. Delivery depends on the hospital gateway.
           </Text>
           <Button
             isDisabled={busy}
@@ -774,6 +775,39 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "dashboard/previews" &&
+                        k === "delivery" &&
+                        r.delivery === "Ready" && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              if (
+                                !confirm(
+                                  "Send this reminder to " +
+                                    r.destination +
+                                    "?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              try {
+                                await api.post(
+                                  "/dashboard/previews/" + r.id + "/send",
+                                  { date: r.date },
+                                );
+                              } catch {
+                                setError(
+                                  "Check reminder status and consent before proceeding.",
+                                );
+                              } finally {
+                                setBusy(false);
+                                reload((n) => n + 1);
+                              }
+                            }}
+                          >
+                            Send SMS
+                          </Button>
+                        )}
                       {["date", "starts", "ends", "createdAt"].includes(k) &&
                       r[k]
                         ? new Date(r[k]).toLocaleString()

@@ -1,0 +1,1 @@
+CREATE TABLE "ReminderAttempt" ("appointmentId" TEXT PRIMARY KEY REFERENCES "Appointment"(id), "actorId" TEXT NOT NULL, state TEXT NOT NULL, "attemptedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);

@@ -1,3 +1,4 @@
+import { dispatch, gateway, message } from "./reminder";
 import { IsBoolean } from "class-validator";
 class SmsChoice {
   @IsBoolean() enabled!: boolean;
@@ -415,6 +416,14 @@ export class Summary {
       select: { smsOptIn: true },
     });
   }
+  @Post("previews/:id/send") sendReminder(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: Cancellation,
+  ) {
+    if (req.user.role !== "ADMIN") throw new UnauthorizedException();
+    return dispatch(this.db, id, req.user.id, new Date(body.date));
+  }
   @Get("previews") async previews() {
     const now = new Date();
     const rows = await this.db.appointment.findMany({
@@ -423,16 +432,21 @@ export class Summary {
         date: { gte: now, lt: new Date(+now + 86400000) },
         patient: { smsOptIn: true, accountId: { not: null } },
       },
-      select: { id: true, date: true, patient: { select: { contact: true } } },
+      select: {
+        id: true,
+        date: true,
+        reminderAttempt: { select: { state: true } },
+        patient: { select: { contact: true } },
+      },
       orderBy: { date: "asc" },
     });
     return rows.map((r) => ({
       id: r.id,
       destination: "••••" + r.patient.contact.slice(-3),
       date: r.date,
-      preview:
-        "Reminder: you have an upcoming appointment. Check your portal for details.",
-      delivery: "Preview only",
+      preview: message,
+      delivery:
+        r.reminderAttempt?.state ?? (gateway() ? "Ready" : "Preview only"),
     }));
   }
   @Get("contact") async details(@Req() req: any) {

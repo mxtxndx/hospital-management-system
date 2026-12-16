@@ -56,8 +56,8 @@ The assigned doctor can release separate discharge instructions to the linked pa
 - Staff can explicitly save one encrypted new booking per account and branch on a trusted browser using HTTPS or localhost. Use a separate strong passphrase. Losing it makes the draft unrecoverable. Data remains after logout until deleted or successfully submitted from the restored form. Reconnect and reload the calendar before restoring. Review the schedule and patient before saving. There is no automatic submission or offline app launch.
 - Clinical corrections preserve previous versions, reasons and editors. Cash closeouts track expected and counted funds by cashier.
 - Admins can record leave, monthly payroll and supplier invoices with partial settlements. Payroll uses entered allowances and deductions. Tax calculation, transfers and automated reconciliation remain outside this workflow.
-- SMS consent can be withdrawn and resets after contact or ownership changes. The reminder list is a masked preview. No SMS is sent.
-- Live payment, insurer, SMS and imaging integrations, clinical AI and production recovery validation remain outstanding. Use synthetic data only. Demand estimates use historical averages.
+- SMS consent can be withdrawn and resets after contact or ownership changes. SMS defaults to preview only. To permit explicit admin dispatch, configure HMS_SMS_ENABLED=true, HMS_SMS_URL for a trusted HTTPS JSON gateway without query parameters and HMS_SMS_TOKEN in the server secret store. The gateway must accept bearer authorization, an Idempotency-Key header and JSON fields to and message. Numbers require international + format. A 2xx response records gateway acceptance only. Each booking allows one attempt, including after a schedule change. Review interrupted or uncertain attempts with the provider. Never enable live delivery in tests.
+- Live payment, insurer, SMS provider validation and imaging archive integrations, clinical AI and production recovery validation remain outstanding. Use synthetic data only. Demand estimates use historical averages.
 
 ## PostgreSQL archive utility
 
