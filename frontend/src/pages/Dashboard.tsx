@@ -425,28 +425,40 @@ function View() {
           demand.
         </Text>
       )}
-      {page === "dashboard/portal" && (
-        <Button
-          onClick={async () => {
-            try {
-              const { data } = await api.get("/dashboard/demographics");
-              const download = document.createElement("a");
-              download.href = URL.createObjectURL(
-                new Blob([JSON.stringify(data, null, 2)], {
-                  type: "application/fhir+json",
-                }),
-              );
-              download.download = "patient.fhir.json";
-              download.click();
-              setTimeout(() => URL.revokeObjectURL(download.href), 1000);
-            } catch {
-              setError("Cannot download linked patient details");
-            }
-          }}
-        >
-          Download my details (FHIR R4)
-        </Button>
-      )}
+      {page === "dashboard/portal" &&
+        ["demographics", "bundle"].map((kind) => (
+          <Button
+            key={kind}
+            onClick={async () => {
+              if (
+                kind === "bundle" &&
+                !confirm(
+                  "Save your details and all released reports on this device? Keep this file private.",
+                )
+              )
+                return;
+              try {
+                const { data } = await api.get("/dashboard/" + kind);
+                const download = document.createElement("a");
+                download.href = URL.createObjectURL(
+                  new Blob([JSON.stringify(data, null, 2)], {
+                    type: "application/fhir+json",
+                  }),
+                );
+                download.download =
+                  kind === "bundle" ? "reports.fhir.json" : "patient.fhir.json";
+                download.click();
+                setTimeout(() => URL.revokeObjectURL(download.href), 1000);
+              } catch {
+                setError("Cannot download linked patient details");
+              }
+            }}
+          >
+            {kind === "bundle"
+              ? "Download released reports (FHIR R4)"
+              : "Download my details (FHIR R4)"}
+          </Button>
+        ))}
       {error && (
         <Text role="alert" color="red.600">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>

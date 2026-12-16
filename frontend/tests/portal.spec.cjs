@@ -93,6 +93,17 @@ test("live patient export and booking, then administrator registration, booking 
     expect(
       JSON.parse(require("node:fs").readFileSync(await file.path(), "utf8")).id,
     ).toBe(patient.id);
+    page.once("dialog", (dialog) => dialog.accept());
+    const exportReports = page.waitForEvent("download");
+    await page.getByText("Download released reports").click();
+    const bundle = JSON.parse(
+      require("node:fs").readFileSync(
+        await (await exportReports).path(),
+        "utf8",
+      ),
+    );
+    expect(bundle.resourceType).toBe("Bundle");
+    expect(bundle.entry[0].resource.id).toBe(patient.id);
     const adminEmail = randomUUID() + "@example.org";
     await db.user.create({
       data: { name: "Admin", email: adminEmail, passwordHash, role: "ADMIN" },

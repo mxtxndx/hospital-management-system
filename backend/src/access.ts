@@ -102,6 +102,7 @@ export class Access extends AuthGuard("jwt") {
         "reports",
         "reminders",
         "demographics",
+        "bundle",
         "portal",
         "book",
         "cancelBooking",
@@ -310,6 +311,58 @@ export class Summary {
       name: [{ text: person.name }],
       telecom: [{ value: person.contact }],
       gender: gender[person.gender.trim().toLowerCase()] || "unknown",
+    };
+  }
+  @Get("bundle")
+  @Header("Content-Type", "application/fhir+json")
+  @Header("Cache-Control", "no-store")
+  async bundle(@Req() req: any) {
+    if (req.user.role !== "PATIENT") throw new UnauthorizedException();
+    const patient = await this.demographics(req);
+    const reports = await this.db.releasedReport.findMany({
+      where: { visit: { patient: { id: patient.id, accountId: req.user.id } } },
+      select: {
+        id: true,
+        summary: true,
+        createdAt: true,
+        event: { select: { kind: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const fullUrl = "urn:uuid:" + patient.id;
+    return {
+      resourceType: "Bundle",
+      type: "collection",
+      timestamp: new Date().toISOString(),
+      entry: [
+        { fullUrl, resource: patient },
+        ...reports.map((r) => ({
+          fullUrl: "urn:uuid:" + r.id,
+          resource: {
+            resourceType: "DocumentReference",
+            id: r.id,
+            status: "current",
+            subject: { reference: fullUrl },
+            date: r.createdAt.toISOString(),
+            type: {
+              text:
+                r.event.kind === "DISCHARGE"
+                  ? "Discharge instructions"
+                  : r.event.kind === "LAB_REVIEW"
+                    ? "Laboratory summary"
+                    : "Imaging summary",
+            },
+            content: [
+              {
+                attachment: {
+                  contentType: "text/plain; charset=utf-8",
+                  data: Buffer.from(r.summary, "utf8").toString("base64"),
+                },
+              },
+            ],
+          },
+        })),
+      ],
     };
   }
   @Get("reports") async reports(@Req() req: any) {

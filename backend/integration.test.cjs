@@ -686,6 +686,25 @@ test("clinical access and revocation", async (t) => {
     }),
   );
   assert.equal((await trace()).review, "Synthetic follow up");
+  const bundle = await summary.bundle({
+    user: { id: user.id, role: "PATIENT" },
+  });
+  assert.equal(bundle.entry.length, 3);
+  assert.equal(bundle.entry[0].resource.id, mine.id);
+  const texts = bundle.entry.slice(1).map(({ resource }) => {
+    assert.equal(resource.subject.reference, bundle.entry[0].fullUrl);
+    return Buffer.from(
+      resource.content[0].attachment.data,
+      "base64",
+    ).toString();
+  });
+  assert.deepEqual(texts.sort(), [
+    "Patient copy",
+    "Synthetic discharge instructions",
+  ]);
+  await assert.rejects(
+    summary.bundle({ user: { role: "DOCTOR", id: user.id } }),
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
