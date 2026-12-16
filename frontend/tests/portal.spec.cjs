@@ -71,12 +71,36 @@ test("live patient export and booking, then administrator registration, booking 
         }),
       }),
     );
+    const starts = new Date(
+      Math.ceil((Date.now() + 2 * 86400000) / 1800000) * 1800000,
+    );
+    await db.shift.create({
+      data: {
+        userId: doctor.userId,
+        department: "Synthetic",
+        starts,
+        ends: new Date(+starts + 1800000),
+      },
+    });
+    await db.shift.create({
+      data: {
+        userId: doctor.userId,
+        department: "Synthetic",
+        starts: new Date("2099-02-01T07:00:00Z"),
+        ends: new Date("2099-02-01T10:00:00Z"),
+      },
+    });
     await page.goto("/login");
     await page.locator("input[type=email]").fill(email);
     await page.locator("input[type=password]").fill(password);
     await page.locator("button[type=submit]").click();
     await page.locator("[name=doctorId]").selectOption(doctor.id);
-    await page.locator("[name=date]").fill("2099-02-01T10:00");
+    await page.getByText(/Next 30-minute openings/).click();
+    await page
+      .getByRole("button", { name: "Choose opening" })
+      .first()
+      .click({ timeout: 8000 });
+    await expect(page.locator("[name=date]")).not.toHaveValue("");
     await page.getByRole("button", { name: "Book appointment" }).click();
     await expect(page.getByRole("cell", { name: "BOOKED" })).toBeVisible();
     expect(

@@ -121,6 +121,7 @@ export class Access extends AuthGuard("jwt") {
         "book",
         "cancelBooking",
         "directory",
+        "availability",
         "details",
         "contact",
         "medicines",
@@ -439,6 +440,64 @@ export class Summary {
       },
       orderBy: { date: "asc" },
     });
+  }
+  @Get("availability/:id")
+  async availability(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) doctorId: string,
+  ) {
+    if (req.user.role !== "PATIENT") throw new UnauthorizedException();
+    const patient = await this.db.patient.findUnique({
+      where: { accountId: req.user.id },
+      select: { id: true },
+    });
+    const doctor = await this.db.doctor.findFirst({
+      where: { id: doctorId, user: { suspended: false } },
+      select: { userId: true },
+    });
+    if (!patient || !doctor) throw new NotFoundException();
+    const now = new Date(),
+      end = new Date(+now + 14 * 86400000),
+      interval = 1800000;
+    const window = {
+      starts: { lt: end },
+      ends: { gt: now },
+      userId: doctor.userId,
+    };
+    const [shifts, leave, occupied] = await this.db.$transaction([
+      this.db.shift.findMany({ where: window, orderBy: { starts: "asc" } }),
+      this.db.staffLeave.findMany({ where: { ...window, status: "APPROVED" } }),
+      this.db.appointment.findMany({
+        where: {
+          status: "BOOKED",
+          OR: [{ doctorId }, { patientId: patient.id }],
+          date: { gt: new Date(+now - 86400000), lt: end },
+        },
+        select: { date: true, duration: true },
+      }),
+    ]);
+    const slots: string[] = [];
+    for (const shift of shifts) {
+      const start = +shift.starts;
+      for (
+        let t =
+          start +
+          Math.max(0, Math.floor((+now - start) / interval) + 1) * interval;
+        t + interval <= Math.min(+shift.ends, +end);
+        t += interval
+      ) {
+        if (
+          leave.some((l) => +l.starts < t + interval && +l.ends > t) ||
+          occupied.some(
+            (a) => +a.date < t + interval && +a.date + a.duration * 60000 > t,
+          )
+        )
+          continue;
+        slots.push(new Date(t).toISOString());
+        if (slots.length === 24) return slots;
+      }
+    }
+    return slots;
   }
   @Get("directory") directory() {
     return this.db.doctor.findMany({

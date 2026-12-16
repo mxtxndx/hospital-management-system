@@ -33,7 +33,7 @@ enum BillStatus {
 }
 
 model User {
- suspended Boolean @default(false)
+  suspended      Boolean        @default(false)
   consents       ConsentEvent[]
   amendments     Amendment[]
   closeouts      Closeout[]
@@ -145,7 +145,7 @@ model MedicalRecord {
 }
 
 model Attachment {
- payload Bytes?
+  payload      Bytes?
   id           String   @id @default(uuid())
   recordId     String
   filename     String

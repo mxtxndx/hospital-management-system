@@ -134,7 +134,7 @@ export async function schedule(db: PrismaService, input: Booking) {
         const date = input.date;
         const end = new Date(+date + duration * 60000);
         const doctor = await tx.doctor.findUniqueOrThrow({
-          where: { id: doctorId },
+          where: { id: doctorId, user: { suspended: false } },
         });
         if (
           await tx.staffLeave.findFirst({

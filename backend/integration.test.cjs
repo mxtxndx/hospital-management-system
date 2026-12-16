@@ -937,6 +937,29 @@ test("clinical access and revocation", async (t) => {
   await api("/patients", 401);
   token = (await api("/auth/login", 201, { email, password: replacement }))
     .access_token;
+  const startSlot = new Date(
+    Math.ceil((Date.now() + 3 * 86400000) / 1800000) * 1800000,
+  );
+  await ops.shift({
+    ...shift,
+    starts: startSlot.toISOString(),
+    ends: new Date(+startSlot + 3600000).toISOString(),
+  });
+  const free = () =>
+    summary.availability({ user: { id: user.id, role: "PATIENT" } }, doc.id);
+  assert.deepEqual(await free(), [
+    startSlot.toISOString(),
+    new Date(+startSlot + 1800000).toISOString(),
+  ]);
+  await db.appointment.create({
+    data: {
+      patientId: other.id,
+      doctorId: doc.id,
+      date: startSlot,
+      duration: 40,
+    },
+  });
+  assert.deepEqual(await free(), []);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

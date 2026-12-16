@@ -110,6 +110,24 @@ function View() {
   const [auditFilter, applyAudit] = useState({});
   const [cursorHistory, setHistory] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
+  const [selectedDoctor, chooseDoctor] = useState("");
+  const [available, showSlots] = useState<string[]>();
+  useEffect(() => {
+    let live = true;
+    showSlots(undefined);
+    if (selectedDoctor)
+      api
+        .get("/dashboard/availability/" + selectedDoctor)
+        .then((r) => {
+          if (live) showSlots(r.data);
+        })
+        .catch(() => {
+          if (live) setError("Could not load available appointment times.");
+        });
+    return () => {
+      live = false;
+    };
+  }, [selectedDoctor, revision]);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
   const fields =
@@ -259,6 +277,7 @@ function View() {
       });
       setEditing(null);
       form.reset();
+      chooseDoctor("");
       reload((x) => x + 1);
     } catch (e: any) {
       if (e.response?.status === 409) {
@@ -644,7 +663,16 @@ function View() {
                 <label key={f} style={{ textTransform: "capitalize" }}>
                   {f === "age" ? "Age if DOB unknown" : label(f)}
                   {options[f] ? (
-                    <Select required name={f} placeholder="Choose">
+                    <Select
+                      required
+                      name={f}
+                      placeholder="Choose"
+                      onChange={
+                        page === "dashboard/portal" && f === "doctorId"
+                          ? (e) => chooseDoctor(e.target.value)
+                          : undefined
+                      }
+                    >
                       {options[f]
                         .filter((o) =>
                           f === "invoiceId"
@@ -732,6 +760,37 @@ function View() {
                       : "Create"}
               </Button>
             </SimpleGrid>
+            {page === "dashboard/portal" && selectedDoctor && available && (
+              <Box py={3}>
+                <Text>
+                  {available.length
+                    ? "Next 30-minute openings during scheduled shifts. Times are local. Select one and confirm with Book appointment."
+                    : "No published openings in the next 14 days. Contact reception for availability."}
+                </Text>
+                {available.map((iso) => (
+                  <Button
+                    key={iso}
+                    aria-label={
+                      "Choose opening " + new Date(iso).toLocaleString()
+                    }
+                    type="button"
+                    size="sm"
+                    m={1}
+                    onClick={(e) => {
+                      const d = new Date(iso);
+                      const field = e.currentTarget
+                        .closest("form")!
+                        .elements.namedItem("date") as HTMLInputElement;
+                      field.value = new Date(+d - d.getTimezoneOffset() * 60000)
+                        .toISOString()
+                        .slice(0, 16);
+                    }}
+                  >
+                    {new Date(iso).toLocaleString()}
+                  </Button>
+                ))}
+              </Box>
+            )}
             {editing && (
               <Button onClick={() => setEditing(null)}>Cancel edit</Button>
             )}

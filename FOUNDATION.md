@@ -63,7 +63,7 @@ For a trusted read-only claims adapter set HMS_CLAIMS_LOOKUP_URL and HMS_CLAIMS_
 
 ## Workflow limits
 
-- Patients can cancel their own future bookings after confirmation. A change of appointment time invalidates a pending cancellation.
+- Patient booking suggestions show up to 24 open half-hour times within published shifts in the next 14 days. The server rechecks availability at booking. Patients can cancel their own future bookings after confirmation. A change of appointment time invalidates a pending cancellation.
 
 - Staff can explicitly save one encrypted new booking per account and branch on a trusted browser using HTTPS or localhost. Use a separate strong passphrase. Losing it makes the draft unrecoverable. Data remains after logout until deleted or successfully submitted from the restored form. Reconnect and reload the calendar before restoring. Review the schedule and patient before saving. For a new booking during a connection loss, Submit on reconnect explicitly queues one automatic attempt in the open tab after schedule refresh. Cancel before reconnecting to prevent it. Closing the page loses this queue. Encrypted drafts remain separate and require manual restoration. Retry protection uses the same request UUID for unchanged submissions in the open form. Use HTTPS or localhost.
 - Clinical corrections preserve previous versions, reasons and editors. Cash closeouts track expected and counted funds by cashier.
