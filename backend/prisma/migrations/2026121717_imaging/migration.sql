@@ -1,0 +1,1 @@
+ALTER TABLE "VisitEvent" ADD COLUMN "studyUid" TEXT CHECK ("studyUid" IS NULL OR kind = 'IMAGING_REPORT');

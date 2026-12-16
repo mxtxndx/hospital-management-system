@@ -110,17 +110,21 @@ test("clinical access and revocation", async (t) => {
     "LAB_ORDER",
     "LAB_RESULT",
     "LAB_REVIEW",
+    "IMAGING_ORDER",
+    "IMAGING_REPORT",
+    "IMAGING_REVIEW",
     "ADMIT",
     "DISCHARGE",
     "CLOSE",
   ])
-    if (kind === "LAB_RESULT") {
+    if (kind === "LAB_RESULT" || kind === "IMAGING_REPORT") {
+      const imaging = kind === "IMAGING_REPORT";
       const svc = app.get(require("./dist/visits").VisitsController);
       const technician = async () => ({
         user: await db.user.create({
           data: {
             name: "Lab",
-            role: "LAB",
+            role: imaging ? "RADIOLOGY" : "LAB",
             email: randomUUID() + "@example.org",
             passwordHash: await bcrypt.hash(password, 4),
           },
@@ -128,8 +132,35 @@ test("clinical access and revocation", async (t) => {
       });
       const lab = await technician();
       assert.ok((await svc.queue(lab)).some((row) => row.id === visit.id));
-      await svc.event(lab, visit.id, { kind, note: "Synthetic" });
-      const verification = { kind: "LAB_VERIFY", note: "Verified" };
+      if (imaging)
+        await assert.rejects(async () =>
+          svc.event(lab, visit.id, {
+            kind,
+            note: "Synthetic",
+            studyUid: "https://invalid.example",
+          }),
+        );
+      await svc.event(lab, visit.id, {
+        kind,
+        note: "Synthetic",
+        ...(imaging ? { studyUid: "2.25.123" } : {}),
+      });
+      if (imaging) {
+        const events = async (user) =>
+          (await svc.queue({ user })).find((row) => row.id === visit.id).events;
+        assert.equal(
+          (await events({ role: "DOCTOR", id: doc.userId })).at(-1).studyUid,
+          "2.25.123",
+        );
+        assert.equal(
+          (await events({ role: "NURSE" })).at(-1).studyUid,
+          undefined,
+        );
+      }
+      const verification = {
+        kind: imaging ? "IMAGING_VERIFY" : "LAB_VERIFY",
+        note: "Verified",
+      };
       await assert.rejects(svc.event(lab, visit.id, verification));
       await svc.event(await technician(), visit.id, verification);
     } else await action(kind);

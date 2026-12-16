@@ -259,6 +259,7 @@ model Visit {
 }
 
 model VisitEvent {
+  studyUid String?
   report       ReleasedReport?
   observations Json?
   id           String          @id @default(uuid())

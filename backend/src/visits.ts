@@ -56,6 +56,7 @@ class Action {
   @ValidateNested()
   @Type(() => Observations)
   observations?: Observations;
+  @IsOptional() @Length(3, 64) studyUid?: string;
   @IsOptional() @Length(0, 60) bed?: string;
   @IsIn(Object.keys(steps)) kind!: keyof typeof steps;
   @Length(1, 4000) note!: string;
@@ -165,7 +166,15 @@ export class VisitsController {
           req.user.role !== "RECEPTIONIST"
             ? {
                 orderBy: { createdAt: "asc" },
-                include: { report: { select: { id: true } } },
+                select: {
+                  id: true,
+                  kind: true,
+                  note: true,
+                  observations: true,
+                  createdAt: true,
+                  studyUid: req.user.role === "DOCTOR",
+                  report: { select: { id: true } },
+                },
               }
             : false,
       },
@@ -201,6 +210,14 @@ export class VisitsController {
     )
       throw new ForbiddenException();
     const { bed, observations, ...rest } = data;
+    if (
+      data.studyUid != null &&
+      (req.user.role !== "RADIOLOGY" ||
+        data.kind !== "IMAGING_REPORT" ||
+        data.studyUid.length > 64 ||
+        !/^(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*))+$/.test(data.studyUid))
+    )
+      throw new ConflictException("Invalid imaging study UID or workflow");
     if (observations && !["TRIAGE", "WARD_ROUND"].includes(data.kind))
       throw new ConflictException(
         "Observations require triage or a ward round",

@@ -203,6 +203,7 @@ function View() {
     for (const k in body)
       if (types[k] === "number" || k === "quantity") body[k] = Number(body[k]);
     if (page === "visits") {
+      if (body.studyUid === "") delete body.studyUid;
       const observations: Record<string, number> = {};
       for (const k of [
         "temperatureC",
@@ -591,6 +592,20 @@ function View() {
               <Box key={event.id}>
                 {new Date(event.createdAt).toLocaleString()} · {event.kind} —{" "}
                 {event.note}{" "}
+                {event.studyUid && (
+                  <Text>
+                    Study UID {event.studyUid}{" "}
+                    {viewer(event.studyUid) && (
+                      <a
+                        href={viewer(event.studyUid)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open study
+                      </a>
+                    )}
+                  </Text>
+                )}
                 {Object.entries(event.observations || {})
                   .map(([k, v]) => label(k) + " " + v)
                   .join(" · ")}
@@ -642,6 +657,13 @@ function View() {
                     save(e.currentTarget, "/visits/" + v.id + "/event", true);
                   }}
                 >
+                  {role === "RADIOLOGY" && v.status === "IMAGING_PENDING" && (
+                    <Input
+                      name="studyUid"
+                      maxLength={64}
+                      placeholder="DICOM study UID (optional)"
+                    />
+                  )}
                   <Select name="kind">
                     {Object.entries({
                       ADMIT: "CONSULTED",
@@ -922,4 +944,15 @@ function View() {
       )}
     </Stack>
   );
+}
+
+function viewer(uid: string) {
+  try {
+    const url = new URL(import.meta.env.VITE_IMAGING_VIEWER_URL);
+    if (url.protocol !== "https:" || url.username || url.password) return;
+    url.searchParams.set("StudyInstanceUIDs", uid);
+    return url.href;
+  } catch {
+    return;
+  }
 }
