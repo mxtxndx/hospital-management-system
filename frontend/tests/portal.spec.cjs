@@ -233,6 +233,21 @@ test("live patient export and booking, then administrator registration, booking 
     );
     expect(payrollCSV).toContain('"Booking demo"');
     expect(payrollCSV).not.toContain("[object Object]");
+    await page.getByRole("link", { name: "Invoices", exact: true }).click();
+    await page.locator("select[name=patientId]").selectOption(patient.id);
+    await page.getByLabel("Description 1").fill(name);
+    await page.getByLabel("Amount 1").fill("10.10");
+    await page.getByText("Add item", { exact: true }).click();
+    await page.getByLabel("Description 2").fill("Second item");
+    await page.getByLabel("Amount 2").fill("0.20");
+    await expect(page.getByText("Invoice total 10.30")).toBeVisible();
+    await page.getByText("Create", { exact: true }).click();
+    const invoice = page
+      .getByRole("row")
+      .filter({ hasText: name })
+      .filter({ hasText: "Line items" });
+    await invoice.locator("summary").click();
+    await expect(invoice.getByText(/Second item/)).toBeVisible();
     await page.getByRole("link", { name: "Ward occupancy" }).click();
     await expect(
       page.getByRole("progressbar", { name: "Test occupancy", exact: true }),

@@ -63,7 +63,7 @@ const forms: Record<string, string[]> = {
   "pharmacy/prescriptions": ["visitId", "itemId", "quantity", "directions"],
   "pharmacy/dispensing": ["prescriptionId", "batchId", "quantity"],
   inventory: ["name", "stock", "lowStockAlert"],
-  billing: ["patientId", "description", "amount"],
+  billing: ["patientId"],
   users: ["name", "email", "password", "role"],
   "dashboard/audit": [],
 };
@@ -130,6 +130,12 @@ function View() {
   }, [selectedDoctor, revision]);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
+  const blankItem = () => ({ description: "", amount: "" });
+  const [charges, setCharges] = useState([blankItem()]);
+  const totalCents = charges.reduce(
+    (sum, row) => sum + Math.round(Number(row.amount) * 100),
+    0,
+  );
   const fields =
     page === "visits/beds" && !admin
       ? []
@@ -267,9 +273,10 @@ function View() {
     if (body.reference === "") delete body.reference;
     if (body.date) body.date = new Date(body.date).toISOString();
     if (page === "billing" && !patch) {
-      body.items = [{ description: body.description, amount: body.amount }];
-      delete body.amount;
-      delete body.description;
+      body.items = charges.map(({ description, amount }) => ({
+        description: description.trim(),
+        amount: Number(amount),
+      }));
     }
     try {
       await api.request({
@@ -278,6 +285,7 @@ function View() {
         data: body,
       });
       setEditing(null);
+      if (page === "billing" && !patch) setCharges([blankItem()]);
       form.reset();
       chooseDoctor("");
       reload((x) => x + 1);
@@ -760,6 +768,74 @@ function View() {
                   )}
                 </label>
               ))}
+              {page === "billing" && (
+                <Box gridColumn="1 / -1">
+                  {charges.map((item, i) => (
+                    <SimpleGrid
+                      key={i}
+                      minChildWidth="150px"
+                      alignItems="end"
+                      spacing={2}
+                      mb={2}
+                    >
+                      <label>
+                        Description {i + 1}
+                        <Input
+                          required
+                          pattern=".*\S.*"
+                          maxLength={200}
+                          value={item.description}
+                          onChange={(e) =>
+                            setCharges(
+                              charges.map((v, j) =>
+                                i === j
+                                  ? { ...v, description: e.target.value }
+                                  : v,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                      <label>
+                        Amount {i + 1}
+                        <Input
+                          required
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          value={item.amount}
+                          onChange={(e) =>
+                            setCharges(
+                              charges.map((v, j) =>
+                                i === j ? { ...v, amount: e.target.value } : v,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                      {charges.length > 1 && (
+                        <Button
+                          type="button"
+                          onClick={() =>
+                            setCharges(charges.filter((_, j) => i !== j))
+                          }
+                        >
+                          Remove item {i + 1}
+                        </Button>
+                      )}
+                    </SimpleGrid>
+                  ))}
+                  <Button
+                    type="button"
+                    onClick={() => setCharges([...charges, blankItem()])}
+                  >
+                    Add item
+                  </Button>
+                  <Text as="output" ml={3} fontWeight="bold">
+                    Invoice total {(totalCents / 100).toFixed(2)}
+                  </Text>
+                </Box>
+              )}
               <Button type="submit" colorScheme="teal" isDisabled={busy}>
                 {editing
                   ? "Save changes"
@@ -1107,6 +1183,18 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "billing" &&
+                        k === "totalAmount" &&
+                        r.items?.length > 0 && (
+                          <details>
+                            <summary>Line items ({r.items.length})</summary>
+                            {r.items.map((item: any) => (
+                              <Text key={item.id}>
+                                {item.description} · {item.amount}
+                              </Text>
+                            ))}
+                          </details>
+                        )}
                       {page === "dashboard/links" && k === "account" && (
                         <Button
                           isDisabled={busy}
