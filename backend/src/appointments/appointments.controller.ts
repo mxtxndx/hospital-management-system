@@ -49,12 +49,17 @@ export class AppointmentsController {
       id,
       new Date(input.date),
       input.duration,
+      input.expectedUpdate,
     );
   }
 
   @Patch(":id/status")
   updateStatus(@Param("id", ParseUUIDPipe) id: string, @Body() body: D.Status) {
-    return this.appointmentsService.updateStatus(id, body.status);
+    return this.appointmentsService.updateStatus(
+      id,
+      body.status,
+      body.expectedUpdate,
+    );
   }
 
   @Delete(":id")

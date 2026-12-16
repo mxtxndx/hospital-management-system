@@ -317,7 +317,7 @@ test("clinical access and revocation", async (t) => {
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ date }),
+      body: JSON.stringify({ date, expectedUpdate: booking.updatedAt }),
     });
   const base = await app.getUrl();
   assert.equal((await move(occupied.date)).status, 409);
@@ -326,6 +326,18 @@ test("clinical access and revocation", async (t) => {
     slot,
   );
   assert.equal((await move(new Date(+slot + 3600000))).status, 200);
+  assert.equal((await move(new Date(+slot + 7200000))).status, 409);
+  const appointmentService = app.get(
+    require("./dist/appointments/appointments.service").AppointmentsService,
+  );
+  await assert.rejects(
+    appointmentService.updateStatus(
+      booking.id,
+      "NO_SHOW",
+      booking.updatedAt.toISOString(),
+    ),
+    /Refresh/,
+  );
   const { Summary } = require("./dist/access");
   const summary = app.get(Summary);
   assert.ok(
@@ -428,7 +440,7 @@ test("clinical access and revocation", async (t) => {
         action: "FAILED AppointmentsController.reschedule",
       },
     }),
-    1,
+    2,
   );
   const receipt = await db.payment.findFirstOrThrow({
     where: { billId: bill.id },

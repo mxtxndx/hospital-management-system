@@ -4,6 +4,7 @@ import api from "../services/api";
 type Doctor = { id: string; user: { name: string } };
 type Patient = { id: string; name: string; contact: string };
 type Slot = {
+  updatedAt: string;
   duration: number;
   id: string;
   patient: Patient;
@@ -244,7 +245,7 @@ export default function Calendar({
     } catch (e: any) {
       fail(
         e.response?.status === 409
-          ? "Check for overlapping appointments or a time outside the doctor’s shifts."
+          ? "Refresh and check for changes, overlapping appointments or unavailable shifts."
           : "Could not save. Check your selection and try again.",
       );
     } finally {
@@ -344,6 +345,7 @@ export default function Calendar({
               save(
                 "/appointments/" + editing.id + "/reschedule",
                 {
+                  expectedUpdate: editing.updatedAt,
                   duration: Number(values.get("duration")),
                   date: date.toISOString(),
                 },
@@ -484,6 +486,7 @@ export default function Calendar({
                   if (confirm("Change appointment to " + e.target.value + "?"))
                     save("/appointments/" + s.id + "/status", {
                       status: e.target.value,
+                      expectedUpdate: s.updatedAt,
                     });
                 }}
               >

@@ -19,8 +19,8 @@ export class AppointmentsService {
   }) {
     return schedule(this.prisma, data);
   }
-  move(id: string, date: Date, duration?: number) {
-    return schedule(this.prisma, { id, date, duration });
+  move(id: string, date: Date, duration?: number, expectedUpdate?: string) {
+    return schedule(this.prisma, { id, date, duration, expectedUpdate });
   }
   async findAll(userId: string | undefined) {
     return this.prisma.appointment.findMany({
@@ -52,11 +52,25 @@ export class AppointmentsService {
     return appointment;
   }
 
-  async updateStatus(id: string, status: AppointmentStatus) {
-    return this.prisma.appointment.update({
-      where: { id, status: "BOOKED" },
-      data: { status },
-    });
+  async updateStatus(
+    id: string,
+    status: AppointmentStatus,
+    expectedUpdate?: string,
+  ) {
+    try {
+      return await this.prisma.appointment.update({
+        where: {
+          id,
+          status: "BOOKED",
+          updatedAt: expectedUpdate ? new Date(expectedUpdate) : undefined,
+        },
+        data: { status },
+      });
+    } catch (e: any) {
+      if (e.code === "P2025")
+        throw new ConflictException("Refresh the schedule");
+      throw e;
+    }
   }
 
   async remove(id: string) {
@@ -67,7 +81,7 @@ export class AppointmentsService {
 }
 
 type Booking = { date: Date; duration?: number } & (
-  | { id: string }
+  | { id: string; expectedUpdate?: string }
   | { doctorId: string; patientId: string; notes?: string }
 );
 export async function schedule(db: PrismaService, input: Booking) {
@@ -77,7 +91,13 @@ export async function schedule(db: PrismaService, input: Booking) {
         const previous =
           "id" in input
             ? await tx.appointment.findUnique({
-                where: { id: input.id, status: "BOOKED" },
+                where: {
+                  id: input.id,
+                  status: "BOOKED",
+                  updatedAt: input.expectedUpdate
+                    ? new Date(input.expectedUpdate)
+                    : undefined,
+                },
               })
             : input;
         if (!previous)
@@ -121,7 +141,13 @@ export async function schedule(db: PrismaService, input: Booking) {
           throw new ConflictException("Appointment overlaps");
         return "id" in input
           ? tx.appointment.update({
-              where: { id: input.id, status: "BOOKED" },
+              where: {
+                id: input.id,
+                status: "BOOKED",
+                updatedAt: input.expectedUpdate
+                  ? new Date(input.expectedUpdate)
+                  : undefined,
+              },
               data: { date, duration },
             })
           : tx.appointment.create({ data: { ...input, duration } });

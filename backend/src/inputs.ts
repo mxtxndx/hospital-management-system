@@ -16,6 +16,9 @@ import {
 import { Type } from "class-transformer";
 import { AppointmentStatus } from "@prisma/client";
 export class Status {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  expectedUpdate?: string;
   @IsEnum(AppointmentStatus) status!: AppointmentStatus;
 }
 export class Payment {
@@ -130,6 +133,9 @@ export class UpdateBilling {
 }
 
 export class MoveBooking {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  expectedUpdate?: string;
   @ValidateIf((_, v) => v !== undefined)
   @IsInt()
   @Min(1)
