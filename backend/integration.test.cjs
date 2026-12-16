@@ -368,6 +368,17 @@ test("clinical access and revocation", async (t) => {
     "INSURANCE",
     randomUUID(),
   );
+  await assert.rejects(
+    billing.recordPayment(
+      pending.id,
+      12.35,
+      doc.userId,
+      "INSURANCE",
+      " " + remittance.reference + " ",
+    ),
+    (e) =>
+      e.getStatus?.() === 409 && /reference already recorded/.test(e.message),
+  );
   assert.equal((await claimRow()).insurerNet, "12.35");
   assert.equal((await claimRow()).invoiceOutstanding, "37.65");
   await billing.reverse(remittance.id, "Synthetic test", doc.userId);

@@ -148,30 +148,43 @@ export class BillingService {
       reference?.trim() || "",
       amount,
     );
-    return this.prisma.$transaction(async (tx) => {
-      const bill = await tx.bill.findUniqueOrThrow({ where: { id } });
-      const paid = bill.paidAmount.plus(amount);
-      if (bill.status !== "PENDING" || paid.gt(bill.totalAmount))
-        throw new ConflictException("Check outstanding balance");
-      const changed = await tx.bill.updateMany({
-        where: { id, status: "PENDING", paidAmount: bill.paidAmount },
-        data: {
-          paidAmount: paid,
-          status: paid.equals(bill.totalAmount) ? "PAID" : "PENDING",
-        },
+    return this.prisma
+      .$transaction(async (tx) => {
+        const bill = await tx.bill.findUniqueOrThrow({ where: { id } });
+        const paid = bill.paidAmount.plus(amount);
+        if (bill.status !== "PENDING" || paid.gt(bill.totalAmount))
+          throw new ConflictException("Check outstanding balance");
+        const changed = await tx.bill.updateMany({
+          where: { id, status: "PENDING", paidAmount: bill.paidAmount },
+          data: {
+            paidAmount: paid,
+            status: paid.equals(bill.totalAmount) ? "PAID" : "PENDING",
+          },
+        });
+        if (!changed.count) throw new ConflictException("Refresh balance");
+        return tx.payment.create({
+          data: {
+            amount,
+            cashierId,
+            billId: id,
+            method,
+            reference: reference?.trim() || null,
+            gatewayVerifiedAt,
+          },
+        });
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002" &&
+          Array.isArray(error.meta?.target) &&
+          error.meta.target.includes("reference")
+        )
+          throw new ConflictException(
+            "Payment reference already recorded. Check receipts before retrying.",
+          );
+        throw error;
       });
-      if (!changed.count) throw new ConflictException("Refresh balance");
-      return tx.payment.create({
-        data: {
-          amount,
-          cashierId,
-          billId: id,
-          method,
-          reference: reference?.trim() || null,
-          gatewayVerifiedAt,
-        },
-      });
-    });
   }
   receipts() {
     return this.prisma.payment
