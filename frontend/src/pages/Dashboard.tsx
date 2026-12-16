@@ -20,6 +20,7 @@ import { Link, useLocation } from "react-router-dom";
 import api from "../services/api";
 
 const forms: Record<string, string[]> = {
+  visits:["patientId","doctorId"],
   patients: ["name", "age", "gender", "contact"],
   doctors: ["userId", "specialization"],
   appointments: ["patientId", "doctorId", "date"],
@@ -30,8 +31,8 @@ const forms: Record<string, string[]> = {
   "dashboard/audit": [],
 };
 const permission: Record<string, string[]> = {
-  DOCTOR: ["patients", "doctors", "appointments", "medical-records"],
-  RECEPTIONIST: ["patients", "appointments", "doctors"],
+  DOCTOR: ["visits","patients", "doctors", "appointments", "medical-records"],
+  RECEPTIONIST: ["visits","patients", "appointments", "doctors"],
   PHARMACIST: ["inventory"],
 };
 const label = (key: string) =>
@@ -174,7 +175,7 @@ function View() {
         </SimpleGrid>
       )}
       {fields.includes("patientId")&&<Input value={patientSearch} placeholder="Find patient by name or contact" onChange={e=>setPatientSearch(e.target.value)}/>}
-      {data && !(role==="DOCTOR" && page==="appointments") &&
+      {data && !(role==="DOCTOR" && ["appointments","visits"].includes(page)) &&
         fields.length > 0 &&
         (admin ||
           (page !== "doctors" &&
@@ -235,7 +236,14 @@ function View() {
           }}
         />
       )}
-      {Array.isArray(data) && (
+      {page==="visits" && rows.map(v=><Box key={v.id} p={4} borderWidth="1px">
+ <Heading size="sm">#{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}</Heading>
+ {v.events?.map((event:any)=><Text key={event.id}>{event.kind} — {event.note}</Text>)}
+ {role!=="RECEPTIONIST"&&v.status!=="CLOSED"&&<form onSubmit={e=>{e.preventDefault();save(e.currentTarget,"/visits/"+v.id+"/event",true)}}>
+ <Select name="kind">{Object.entries({WAITING:"TRIAGE",TRIAGED:"CONSULT",CONSULTED:"CLOSE"}).filter(([status])=>status===v.status).map(([,kind])=><option key={kind}>{kind}</option>)}</Select>
+ <Input required name="note" placeholder="Visit note"/><Button type="submit" isDisabled={busy}>Record</Button></form>}
+ </Box>)}
+      {page!=="visits"&&Array.isArray(data) && (
         <TableContainer>
           <Table>
             <Thead>

@@ -47,6 +47,7 @@ model User {
 }
 
 model Patient {
+  visits Visit[]
   id              String   @id @default(uuid())
   name            String
   age             Int
@@ -65,6 +66,7 @@ model Patient {
 }
 
 model Doctor {
+  visits Visit[]
   id              String   @id @default(uuid())
   userId          String   @unique
   specialization  String
@@ -206,5 +208,26 @@ model Payment {
  bill Bill @relation(fields:[billId], references:[id], onDelete:Restrict)
  amount Decimal @db.Decimal(16,2)
  cashierId String
+ createdAt DateTime @default(now())
+}
+
+model Visit {
+ id String @id @default(uuid())
+ ticket Int @unique @default(autoincrement())
+ patientId String
+ doctorId String
+ patient Patient @relation(fields:[patientId], references:[id], onDelete:Restrict)
+ doctor Doctor @relation(fields:[doctorId], references:[id], onDelete:Restrict)
+ status String @default("WAITING")
+ createdAt DateTime @default(now())
+ events VisitEvent[]
+}
+model VisitEvent {
+ id String @id @default(uuid())
+ visitId String
+ visit Visit @relation(fields:[visitId], references:[id], onDelete:Restrict)
+ actorId String
+ kind String
+ note String
  createdAt DateTime @default(now())
 }

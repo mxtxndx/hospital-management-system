@@ -11,8 +11,8 @@ import { PrismaService } from "./prisma/prisma.service";
 import { AuditService } from "./audit/audit.service";
 
 const roles: Record<string, string[]> = {
-  RECEPTIONIST: ["patients", "appointments", "GET doctors"],
-  DOCTOR: ["GET patients", "GET doctors", "appointments", "medical-records"],
+  RECEPTIONIST: ["visits","patients", "appointments", "GET doctors"],
+  DOCTOR: ["visits","GET patients", "GET doctors", "appointments", "medical-records"],
   PHARMACIST: ["inventory"],
 };
 @Injectable()

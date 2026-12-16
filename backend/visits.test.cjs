@@ -1,0 +1,25 @@
+require('reflect-metadata')
+const {VisitsController}=require('./dist/visits')
+const assert=require('node:assert/strict')
+const test=require('node:test')
+test('queue restrictions and transition ordering',async()=>{
+ let status='WAITING'
+ const events=[]
+ const visits=new VisitsController({$transaction:fn=>fn({
+ visit:{updateMany:async({where,data})=>{
+ if(where.status!==status||where.doctor.userId!=='d')return {count:0}
+ status=data.status
+ return {count:1}
+ }},
+ visitEvent:{create:({data})=>events.push(data)}
+ })})
+ const act=kind=>visits.event({user:{role:'DOCTOR',id:'d'}},'v',{kind,note:'Test'})
+ assert.throws(()=>visits.event({user:{role:'RECEPTIONIST'}},'v',{}))
+ await assert.rejects(act('CLOSE'))
+ await act('TRIAGE')
+ await assert.rejects(act('TRIAGE'))
+ await act('CONSULT')
+ await act('CLOSE')
+ assert.equal(status,'CLOSED')
+ assert.equal(events.length,3)
+})
