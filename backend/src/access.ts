@@ -82,7 +82,7 @@ export class Access extends AuthGuard("jwt") {
 
     if (
       resource === "summary" &&
-      ["demographics","portal","book","directory","details","contact","medicines","receipts"].includes(method) &&
+      ["reports","reminders","demographics","portal","book","directory","details","contact","medicines","receipts"].includes(method) &&
       user.role === "PATIENT"
     )
       allowed = true;
@@ -224,6 +224,13 @@ export class Summary {
    if(!person) throw new NotFoundException()
    const gender:Record<string,string>={m:'male',f:'female',male:'male',female:'female',other:'other'}
    return {resourceType:'Patient',id:person.id,name:[{text:person.name}],telecom:[{value:person.contact}],gender:gender[person.gender.trim().toLowerCase()]||'unknown'}
+  }
+  @Get('reports') async reports(@Req() req:any){
+    const rows=await this.db.releasedReport.findMany({where:{visit:{patient:{accountId:req.user.id}}},select:{id:true,createdAt:true,event:{select:{kind:true}},summary:true},orderBy:{createdAt:'desc'}})
+    return rows.map(r=>({id:r.id,date:r.createdAt,department:r.event.kind==='LAB_REVIEW'?'Laboratory':'Imaging',summary:r.summary}))
+  }
+  @Get('reminders') async reminders(@Req() req:any){
+    return this.db.appointment.findMany({where:{patient:{accountId:req.user.id},status:'BOOKED',date:{gte:new Date(),lte:new Date(Date.now()+7*86400000)}},select:{id:true,date:true,duration:true,doctor:{select:{user:{select:{name:true}}}}},orderBy:{date:'asc'}})
   }
   @Get('directory') directory(){
     return this.db.doctor.findMany({select:{id:true,specialization:true,user:{select:{name:true}}}})

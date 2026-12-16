@@ -19,6 +19,9 @@ class BedDetails {
  @Length(1,60) room!:string
  @Length(1,60) code!:string
 }
+class Release {
+ @Length(1,4000) summary!:string
+}
 class CheckIn {
   @IsUUID() patientId!: string;
   @IsUUID() doctorId!: string;
@@ -71,6 +74,14 @@ export class VisitsController {
     if (["DOCTOR","NURSE","LAB","RADIOLOGY"].includes(req.user.role)) throw new ForbiddenException();
     return this.db.visit.create({ data });
   }
+  @Post(':id/release') async release(@Req() req:any,@Param('id',ParseUUIDPipe) id:string,@Body() input:Release){
+   if(req.user.role!=='DOCTOR')throw new ForbiddenException()
+   const event=await this.db.visitEvent.findFirst({where:{id,kind:{in:['LAB_REVIEW','IMAGING_REVIEW']},visit:{doctor:{userId:req.user.id}}}})
+   if(!event)throw new ForbiddenException()
+   const verified=await this.db.visitEvent.findFirst({where:{visitId:event.visitId,kind:event.kind.replace('REVIEW','VERIFY'),createdAt:{lte:event.createdAt}},orderBy:{createdAt:'desc'}})
+   if(!verified)throw new ConflictException('No verified report')
+   return this.db.releasedReport.create({data:{visitId:event.visitId,eventId:id,releasedBy:req.user.id,summary:input.summary}})
+  }
   @Get() queue(@Req() req: any) {
     const prefix=req.user.role==='LAB'?'LAB':req.user.role==='RADIOLOGY'?'IMAGING':null
     if(prefix)return this.db.visit.findMany({
@@ -86,7 +97,7 @@ export class VisitsController {
         doctor: { select: { user: { select: { name: true } } } },
         events:
           req.user.role !== "RECEPTIONIST"
-            ? { orderBy: { createdAt: "asc" } }
+            ? { orderBy: { createdAt: "asc" },include:{report:{select:{id:true}}} }
             : false,
       },
       orderBy: { ticket: "asc" },

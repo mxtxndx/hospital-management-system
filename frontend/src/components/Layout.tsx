@@ -27,7 +27,7 @@ const sections = [
       "patients",
       "doctors",
       "medical-records",
-      "dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts",
+      "dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/reports","dashboard/reminders","dashboard/receipts",
     ],
   ],
   [
@@ -57,7 +57,7 @@ const titles: Record<string, string> = {
   users: "Staff accounts",
   "dashboard/links": "Patient accounts",
   "dashboard/audit": "Audit log",
-  "dashboard/portal": "My care","dashboard/contact":"My contact","dashboard/medicines":"My prescriptions","dashboard/receipts":"My payments",
+  "dashboard/portal": "My care","dashboard/contact":"My contact","dashboard/medicines":"My prescriptions","dashboard/reports":"My results","dashboard/reminders":"Next seven days","dashboard/receipts":"My payments",
 };
 const roles: Record<string, string[]> = {
   DOCTOR: ["visits/beds","pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
@@ -66,7 +66,7 @@ const roles: Record<string, string[]> = {
   LAB:["visits"],RADIOLOGY:["visits"],
   NURSE:["visits","visits/beds"],
   PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
-  PATIENT: ["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts"],
+  PATIENT: ["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/reports","dashboard/reminders","dashboard/receipts"],
 };
 const icons: Record<string, typeof MdPeople> = {
   "": MdDashboard,
@@ -86,7 +86,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const display:Record<string,string>={...titles,visits:user.role==="LAB"?"Lab worklist":user.role==="RADIOLOGY"?"Imaging worklist":titles.visits}
   const allowed = (p: string) =>
-    p === "" || user.role === "ADMIN"&&!["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts"].includes(p) || roles[user.role]?.includes(p);
+    p === "" || user.role === "ADMIN"&&!["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/reports","dashboard/reminders","dashboard/receipts"].includes(p) || roles[user.role]?.includes(p);
   if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
     return <Navigate to="/" replace />;
   if(!path&&user.role==="CASHIER")return <Navigate to="/billing" replace/>

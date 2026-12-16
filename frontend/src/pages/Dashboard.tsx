@@ -181,7 +181,7 @@ function View() {
     <Stack spacing={6} py={6}>
 
       <Heading textTransform="capitalize">{page==="dashboard"?"Hospital overview":label(page.split("/").pop()!)}</Heading>
-      {["dashboard/cashbook","dashboard/operations","dashboard/receipts","dashboard/medicines"].includes(page) && (
+      {["dashboard/cashbook","dashboard/operations","dashboard/reports","dashboard/receipts","dashboard/medicines"].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
       )}
       {page==='dashboard/cashbook'&&<Text>Net collections by UTC day, cashier and payment method. Reversals are recorded on their posting day.</Text>}
@@ -329,9 +329,13 @@ function View() {
               {v.bed}
             </Heading>
             {v.events?.map((event: any) => (
-              <Text key={event.id}>
+              <Box key={event.id}>
                 {new Date(event.createdAt).toLocaleString()} · {event.kind} — {event.note} {Object.entries(event.observations||{}).map(([k,v])=>label(k)+' '+v).join(' · ')}
-              </Text>
+                {role==='DOCTOR'&&['LAB_REVIEW','IMAGING_REVIEW'].includes(event.kind)&&(event.report?<Text>Summary released</Text>:<form onSubmit={e=>{
+                e.preventDefault()
+                if(confirm('Share this summary with the linked patient?'))save(e.currentTarget,'/visits/'+event.id+'/release')
+                }}><Input required name="summary" placeholder="Patient-facing summary"/><Button type="submit" isDisabled={busy}>Release summary</Button></form>)}
+              </Box>
             ))}
             {role !== "RECEPTIONIST" && !(role==="DOCTOR"&&["LAB_PENDING","LAB_VERIFY","IMAGING_PENDING","IMAGING_VERIFY"].includes(v.status)) && (role!=="NURSE"||["WAITING","INPATIENT"].includes(v.status)) && v.status !== "CLOSED" && (
               <form
@@ -394,7 +398,7 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
-                      {r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
+                      {(["date","starts","ends","createdAt"].includes(k)&&r[k])?new Date(r[k]).toLocaleString():r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
                     </Td>
                   ))}
                   {page==="users"&&<Td><Button onClick={async()=>{

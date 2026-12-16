@@ -230,6 +230,7 @@ model Payment {
 }
 
 model Visit {
+ reports ReleasedReport[]
  prescriptions Prescription[]
  bed String? @unique
  id String @id @default(uuid())
@@ -243,6 +244,7 @@ model Visit {
  events VisitEvent[]
 }
 model VisitEvent {
+ report ReleasedReport?
  observations Json?
  id String @id @default(uuid())
  visitId String
@@ -319,4 +321,15 @@ model Claim {
  bill Bill @relation(fields:[billId],references:[id])
  reference String @unique
  status String @default("DRAFT")
+}
+
+model ReleasedReport {
+ id String @id @default(uuid())
+ visitId String
+ visit Visit @relation(fields:[visitId],references:[id])
+ eventId String @unique
+ event VisitEvent @relation(fields:[eventId],references:[id])
+ releasedBy String
+ summary String
+ createdAt DateTime @default(now())
 }
