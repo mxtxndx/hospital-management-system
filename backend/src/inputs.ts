@@ -61,6 +61,7 @@ export class UpdatePatients extends Demographics {
   @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) contact?: string;
 }
 export class CreateAppointments {
+  @ValidateIf((_, v) => v !== undefined) @IsUUID() requestId?: string;
   @ValidateIf((_, v) => v !== undefined)
   @IsInt()
   @Min(1)

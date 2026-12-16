@@ -848,6 +848,23 @@ test("clinical access and revocation", async (t) => {
     )[0].id,
     failures[1].id,
   );
+  const retryInput = {
+    patientId: mine.id,
+    doctorId: doc.id,
+    requestId: randomUUID(),
+    date: new Date(+slot + 3600000),
+  };
+  const retried = await appointmentService.create(retryInput);
+  assert.equal((await appointmentService.create(retryInput)).id, retried.id);
+  await assert.rejects(
+    appointmentService.create({ ...retryInput, duration: 60 }),
+  );
+  await appointmentService.updateStatus(retried.id, "CANCELLED");
+  await assert.rejects(appointmentService.create(retryInput));
+  assert.equal(
+    await db.appointment.count({ where: { requestId: retryInput.requestId } }),
+    1,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

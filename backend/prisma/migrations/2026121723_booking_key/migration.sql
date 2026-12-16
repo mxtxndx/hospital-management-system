@@ -1,0 +1,1 @@
+ALTER TABLE "Appointment" ADD COLUMN "requestId" TEXT; CREATE UNIQUE INDEX "Appointment_requestId_key" ON "Appointment"("requestId");

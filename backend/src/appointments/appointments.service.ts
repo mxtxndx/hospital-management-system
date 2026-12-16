@@ -10,14 +10,33 @@ import { AppointmentStatus } from "@prisma/client";
 export class AppointmentsService {
   constructor(private prisma: PrismaService) {}
 
-  create(data: {
+  async create(data: {
+    requestId?: string;
     doctorId: string;
     patientId: string;
     date: Date;
     duration?: number;
     notes?: string;
   }) {
-    return schedule(this.prisma, data);
+    try {
+      return await schedule(this.prisma, data);
+    } catch (error) {
+      if (!data.requestId || !(error instanceof ConflictException)) throw error;
+      const prior = await this.prisma.appointment.findUnique({
+        where: { requestId: data.requestId },
+      });
+      if (
+        !prior ||
+        prior.status !== "BOOKED" ||
+        prior.doctorId !== data.doctorId ||
+        prior.patientId !== data.patientId ||
+        +prior.date !== +data.date ||
+        prior.duration !== (data.duration ?? 30) ||
+        (prior.notes ?? undefined) !== data.notes
+      )
+        throw error;
+      return prior;
+    }
   }
   move(id: string, date: Date, duration?: number, expectedUpdate?: string) {
     return schedule(this.prisma, { id, date, duration, expectedUpdate });
@@ -88,6 +107,14 @@ export async function schedule(db: PrismaService, input: Booking) {
   try {
     return await db.$transaction(
       async (tx) => {
+        if (
+          "requestId" in input &&
+          input.requestId &&
+          (await tx.appointment.findUnique({
+            where: { requestId: String(input.requestId) },
+          }))
+        )
+          throw new ConflictException("Booking request already used");
         const previous =
           "id" in input
             ? await tx.appointment.findUnique({
