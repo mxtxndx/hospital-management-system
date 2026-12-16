@@ -22,6 +22,7 @@ import api from "../services/api";
 const forms: Record<string, string[]> = {
   "billing/receipts": [],
   "dashboard/operations": [],
+  "dashboard/stock-outlook": [],
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
   "operations/claims": ["billId", "insurer", "reference"],
@@ -362,6 +363,7 @@ function View() {
         "operations/settlements",
         "dashboard/cashbook",
         "dashboard/operations",
+        "dashboard/stock-outlook",
         "dashboard/forecast",
       ].includes(page) &&
         rows.length > 0 && (
@@ -393,6 +395,13 @@ function View() {
             Export CSV
           </Button>
         )}
+      {page === "dashboard/stock-outlook" && (
+        <Text>
+          Weekly use is the last 28 days of dispensing divided by four, rounded
+          up. The gap uses current unexpired batches. Review upcoming expiries
+          and incomplete history before ordering.
+        </Text>
+      )}
       {page === "dashboard/forecast" && (
         <Text>
           Daily visits based on the previous four matching weekdays in UTC.

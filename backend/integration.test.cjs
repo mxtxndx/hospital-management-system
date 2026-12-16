@@ -192,6 +192,27 @@ test("clinical access and revocation", async (t) => {
       staff,
     );
   await fill(1);
+  const outlook = async () =>
+    (await app.get(require("./dist/access").Summary).stockOutlook()).find(
+      (row) => row.name === item.name,
+    );
+  assert.deepEqual(await outlook(), {
+    name: item.name,
+    usableNow: 3,
+    expiringWithinWeek: 0,
+    dispensed28Days: 1,
+    estimatedWeeklyUse: 1,
+    weeklyGapBeforeExpiry: 0,
+  });
+  await db.batch.update({
+    where: { id: batch.id },
+    data: { expiry: new Date(0) },
+  });
+  assert.equal((await outlook()).weeklyGapBeforeExpiry, 1);
+  await db.batch.update({
+    where: { id: batch.id },
+    data: { expiry: batch.expiry },
+  });
   await assert.rejects(fill(3));
   assert.equal((await inventory.findOne(item.id)).stock, 3);
   assert.equal(

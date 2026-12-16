@@ -150,6 +150,10 @@ test("live patient export and booking, then administrator registration, booking 
         page.getByRole("cell", { name: expected, exact: true }).first(),
       ).toBeVisible();
     }
+    await page.getByRole("link", { name: "Stock outlook" }).click();
+    await expect(
+      page.getByRole("button", { name: "Export CSV" }),
+    ).toBeVisible();
   } finally {
     await app.close();
   }

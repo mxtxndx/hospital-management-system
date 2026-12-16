@@ -466,6 +466,33 @@ export class Summary {
       GROUP BY 1,2,3,u.id ORDER BY 1 DESC,2,3
     `;
   }
+  @Get("stock-outlook")
+  async stockOutlook() {
+    const now = new Date(),
+      day = 86400000;
+    const since = new Date(+now - 28 * day),
+      end = new Date(+now + 7 * day);
+    return this.db.$queryRaw`
+      WITH use_history AS (
+        SELECT b."itemId",sum(d.quantity) AS used
+        FROM "Dispensing" d JOIN "Batch" b ON b.id=d."batchId"
+        WHERE d."createdAt" >= ${since} AND d."createdAt" <= ${now}
+        GROUP BY b."itemId"
+      ), lots AS (
+        SELECT "itemId",sum(quantity) AS available,
+          sum(quantity) FILTER (WHERE expiry <= ${end}) AS expiring
+        FROM "Batch" WHERE expiry > ${now} GROUP BY "itemId"
+      )
+      SELECT i.name,coalesce(l.available,0)::int AS "usableNow",
+        coalesce(l.expiring,0)::int AS "expiringWithinWeek",
+        coalesce(u.used,0)::int AS "dispensed28Days",
+        ceil(coalesce(u.used,0)/4.0)::int AS "estimatedWeeklyUse",
+        greatest(0,ceil(coalesce(u.used,0)/4.0)-coalesce(l.available,0))::int AS "weeklyGapBeforeExpiry"
+      FROM "InventoryItem" i LEFT JOIN lots l ON l."itemId"=i.id
+      LEFT JOIN use_history u ON u."itemId"=i.id
+      ORDER BY "weeklyGapBeforeExpiry" DESC,i.name
+    `;
+  }
   @Get("forecast") async forecast() {
     const end = new Date();
     end.setUTCHours(0, 0, 0, 0);
