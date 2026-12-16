@@ -193,6 +193,10 @@ test("clinical access and revocation", async (t) => {
   assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
   assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'SUCCESS AppointmentsController.reschedule'}}),1)
   assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'FAILED AppointmentsController.reschedule'}}),1)
+  const receipt=await db.payment.findFirstOrThrow({where:{billId:bill.id}})
+  await oneWinner(()=>billing.reverse(receipt.id,'Synthetic correction',doc.userId))
+  assert.equal((await billing.findOne(bill.id)).paidAmount.toString(),'0')
+  assert.equal(await db.payment.count({where:{billId:bill.id}}),2)
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

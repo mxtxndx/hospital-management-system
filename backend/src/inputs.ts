@@ -1,3 +1,4 @@
+import { IsIn } from 'class-validator'
 import {
   IsUUID,
   IsInt,
@@ -109,3 +110,9 @@ export class UpdateBilling {
 }
 
 export class MoveBooking { @IsISO8601({strict:true}) date!:string }
+
+export class Settlement extends Payment {
+ @IsIn(['CASH','CARD','BANK','MTN','AIRTEL','INSURANCE']) method!:string
+ @ValidateIf((_,v)=>v!==undefined) @Length(1,128) reference?:string
+}
+export class Reversal { @Length(3,300) reason!:string }

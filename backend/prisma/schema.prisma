@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum UserRole {
+ CASHIER
  LAB
  RADIOLOGY
  NURSE
@@ -215,6 +216,10 @@ model AuditLog {
 }
 
 model Payment {
+ method String @default("UNSPECIFIED")
+ reference String? @unique
+ reversesId String? @unique
+ reason String?
  id String @id @default(uuid())
  billId String
  bill Bill @relation(fields:[billId], references:[id], onDelete:Restrict)

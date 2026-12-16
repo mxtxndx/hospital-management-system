@@ -27,6 +27,7 @@ import { PrismaService } from "./prisma/prisma.service";
 import { AuditService } from "./audit/audit.service";
 
 const roles: Record<string, string[]> = {
+  CASHIER:["GET billing","GET patients"],
   LAB:["visits"],RADIOLOGY:["visits"],
   NURSE:["visits"],
   RECEPTIONIST: ["visits", "patients", "appointments", "GET doctors"],
@@ -84,6 +85,7 @@ export class Access extends AuthGuard("jwt") {
       user.role === "PATIENT"
     )
       allowed = true;
+    if(user.role==="CASHIER"&&resource==="billing"&&["create","recordPayment"].includes(method))allowed=true
     if(resource==="pharmacy"&&method==="visits"&&user.role==="PHARMACIST") allowed=false;
     if (resource === "summary" && method === "logout") allowed = true;
     if (

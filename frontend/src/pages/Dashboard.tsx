@@ -111,6 +111,7 @@ function View() {
     };
   }, [page, revision, offset, search, patientSearch]);
   async function save(form: HTMLFormElement, url: string, patch = false) {
+    if(url.endsWith("/reverse")&&!confirm("Reverse this entire payment in the ledger? This does not issue an external refund."))return
     if (
       page === "dashboard/links" &&
       !window.confirm(
@@ -132,6 +133,7 @@ function View() {
       if(Object.keys(observations).length)body.observations=observations
     }
     if(body.starts&&body.ends){body.starts=new Date(body.starts).toISOString();body.ends=new Date(body.ends).toISOString()}
+    if(body.reference==="")delete body.reference
     if (body.date) body.date = new Date(body.date).toISOString();
     if (page === "billing" && !patch) {
       body.items = [{ description: body.description, amount: body.amount }];
@@ -167,7 +169,7 @@ function View() {
       ].includes(k),
   );
   const next:Record<string,string[]>={DRAFT:["SUBMITTED"],SUBMITTED:["APPROVED","REJECTED"],REQUESTED:["ORDERED","CANCELLED"],ORDERED:["RECEIVED"]}
-  const action = ["operations/claims","operations/purchases"].includes(page)?"status":
+  const action = page==="billing/receipts"&&admin?"reverse":["operations/claims","operations/purchases"].includes(page)?"status":
     page === "appointments"
       ? "status"
       : page === "billing"
@@ -269,7 +271,7 @@ function View() {
                       {[
                         "DOCTOR",
                         "RECEPTIONIST",
-                        "LAB","RADIOLOGY","NURSE","PHARMACIST",
+                        "CASHIER","LAB","RADIOLOGY","NURSE","PHARMACIST",
                         "ADMIN",
                         "PATIENT",
                       ].map((r) => (
@@ -386,7 +388,7 @@ function View() {
                    if(!confirm("Sign out all sessions for "+r.name+"?"))return
                    try{await api.post("/dashboard/revoke/"+r.id);window.alert("Sessions revoked")}catch{setError("Session revocation failed")}
                   }}>Revoke sessions</Button></Td>}
-                  {action==="status"&&!next[r.status]?<Td>Final</Td>:action && (
+                  {(action==="payment"&&r.status!=="PENDING")||(action==="reverse"&&(Number(r.amount)<=0||rows.some(other=>other.reversesId===r.id)))||action==="status"&&!next[r.status]?<Td>Final</Td>:action && (
                     <Td>
                       <form
                         onSubmit={(e) => {
@@ -398,7 +400,8 @@ function View() {
                           );
                         }}
                       >
-                        {action === "status" ? (
+                        {action==="payment"&&<><Select name="method">{["CASH","CARD","BANK","MTN","AIRTEL","INSURANCE"].map(m=><option key={m}>{m}</option>)}</Select><Input name="reference" placeholder="External transaction ID"/></>}
+                        {action==="reverse"?<Input name="reason" minLength={3} required placeholder="Reason for reversal"/>:action === "status" ? (
                           <Select name="status" defaultValue={r.status}>
                             {(next[r.status]||[]).map((s) => (
                               <option key={s}>{s}</option>
@@ -416,7 +419,7 @@ function View() {
                           />
                         )}
                         <Button type="submit" isDisabled={busy}>
-                          Save
+                          {action==="reverse"?"Reverse payment":"Save"}
                         </Button>
                       </form>
                     </Td>

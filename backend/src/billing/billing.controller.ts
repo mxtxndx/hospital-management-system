@@ -43,11 +43,15 @@ export class BillingController {
     @Patch(':id/payment')
     recordPayment(
         @Param('id', ParseUUIDPipe) id: string,
-        @Req() req:any, @Body() body: D.Payment,
+        @Req() req:any, @Body() body: D.Settlement,
     ) {
-        return this.billingService.recordPayment(id, body.amount, req.user.id);
+        return this.billingService.recordPayment(id, body.amount, req.user.id,body.method,body.reference);
     }
 
+    @Patch('receipts/:id/reverse')
+    reverse(@Param('id',ParseUUIDPipe) id:string,@Req() req:any,@Body() body:D.Reversal){
+      return this.billingService.reverse(id,body.reason,req.user.id)
+    }
     @Patch(':id/cancel')
     cancelBill(@Param('id', ParseUUIDPipe) id: string) {
         return this.billingService.cancelBill(id);

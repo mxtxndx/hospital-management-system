@@ -62,6 +62,7 @@ const titles: Record<string, string> = {
 const roles: Record<string, string[]> = {
   DOCTOR: ["visits/beds","pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
   RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
+  CASHIER:["billing","billing/receipts"],
   LAB:["visits"],RADIOLOGY:["visits"],
   NURSE:["visits","visits/beds"],
   PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
@@ -88,6 +89,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     p === "" || user.role === "ADMIN"&&!["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts"].includes(p) || roles[user.role]?.includes(p);
   if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
     return <Navigate to="/" replace />;
+  if(!path&&user.role==="CASHIER")return <Navigate to="/billing" replace/>
   if(!path&&["LAB","RADIOLOGY","NURSE"].includes(user.role))return <Navigate to="/visits" replace/>
   if (!path && user.role === "PATIENT")
     return <Navigate to="/dashboard/portal" replace />;
