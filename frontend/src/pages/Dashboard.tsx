@@ -24,6 +24,7 @@ const forms: Record<string, string[]> = {
   "dashboard/operations": [],
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
+  "operations/claims":["billId","insurer","reference"],"operations/shifts":["userId","department","starts","ends"],"operations/purchases":["itemId","supplier","quantity"],
   "visits/beds":["ward","room","code"],
   visits: ["patientId", "doctorId"],
   patients: ["name", "age", "gender", "contact"],
@@ -44,7 +45,7 @@ const label = (key: string) =>
     .replace(/([A-Z])/g, " $1")
     .replace(/[-/]/g, " ");
 const types: Record<string, string> = {
-  expiry:"date",quantity:"number",age: "number",
+  starts:"datetime-local",ends:"datetime-local",expiry:"date",quantity:"number",age: "number",
   stock: "number",
   amount: "number",
   lowStockAlert: "number",
@@ -82,7 +83,7 @@ function View() {
           page === "patients" ? { skip: offset, take: 25, search } : undefined,
       }),
       ...requests.map((f) =>
-        api.get((page.startsWith("pharmacy/")?"/pharmacy/":"/") + (f==="batchId"?"batches":f.replace("Id", "s")), {
+        api.get((f==="billId"?"/operations/":f==="itemId"||page.startsWith("pharmacy/")?"/pharmacy/":"/") + (f==="batchId"?"batches":f.replace("Id", "s")), {
           params: {
             take: 100,
             search: f === "patientId" ? patientSearch : undefined,
@@ -129,6 +130,7 @@ function View() {
       }
       if(Object.keys(observations).length)body.observations=observations
     }
+    if(body.starts&&body.ends){body.starts=new Date(body.starts).toISOString();body.ends=new Date(body.ends).toISOString()}
     if (body.date) body.date = new Date(body.date).toISOString();
     if (page === "billing" && !patch) {
       body.items = [{ description: body.description, amount: body.amount }];
@@ -163,7 +165,8 @@ function View() {
         "userId",
       ].includes(k),
   );
-  const action =
+  const next:Record<string,string[]>={DRAFT:["SUBMITTED"],SUBMITTED:["APPROVED","REJECTED"],REQUESTED:["ORDERED","CANCELLED"],ORDERED:["RECEIVED"]}
+  const action = ["operations/claims","operations/purchases"].includes(page)?"status":
     page === "appointments"
       ? "status"
       : page === "billing"
@@ -237,7 +240,7 @@ function View() {
                       {options[f]
                         .filter(
                           (o) =>
-                            f==="batchId"?o.state!=="Expired"&&o.quantity>0:f==="prescriptionId"?o.remaining>0:f !== "userId" ||
+                            f==="batchId"?o.state!=="Expired"&&o.quantity>0:f==="prescriptionId"?o.remaining>0:page==="operations/shifts"?o.role!=="PATIENT":f !== "userId" ||
                             o.role ===
                               (page === "dashboard/links"
                                 ? "PATIENT"
@@ -367,7 +370,7 @@ function View() {
                       {r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
                     </Td>
                   ))}
-                  {action && (
+                  {action==="status"&&!next[r.status]?<Td>Final</Td>:action && (
                     <Td>
                       <form
                         onSubmit={(e) => {
@@ -381,12 +384,7 @@ function View() {
                       >
                         {action === "status" ? (
                           <Select name="status" defaultValue={r.status}>
-                            {[
-                              "BOOKED",
-                              "COMPLETED",
-                              "NO_SHOW",
-                              "CANCELLED",
-                            ].map((s) => (
+                            {(next[r.status]||[]).map((s) => (
                               <option key={s}>{s}</option>
                             ))}
                           </Select>

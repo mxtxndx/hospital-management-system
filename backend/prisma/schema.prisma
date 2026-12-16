@@ -32,6 +32,7 @@ enum BillStatus {
 }
 
 model User {
+ shifts Shift[]
  patient Patient?
   otpCounter BigInt @default(0)
   sessionVersion Int @default(0)
@@ -146,6 +147,7 @@ model Attachment {
 }
 
 model InventoryItem {
+ purchases Purchase[]
  batches Batch[]
  prescriptions Prescription[]
   id              String   @id @default(uuid())
@@ -162,6 +164,7 @@ model InventoryItem {
 }
 
 model Bill {
+ claim Claim?
   payments Payment[]
   id            String      @id @default(uuid())
   patientId     String
@@ -284,4 +287,30 @@ model Bed {
  room String
  code String @unique
  serviceable Boolean @default(true)
+}
+
+model Shift {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id])
+ department String
+ starts DateTime
+ ends DateTime
+}
+model Purchase {
+ id String @id @default(uuid())
+ supplier String
+ itemId String
+ item InventoryItem @relation(fields:[itemId],references:[id])
+ quantity Int
+ status String @default("REQUESTED")
+ createdAt DateTime @default(now())
+}
+model Claim {
+ id String @id @default(uuid())
+ insurer String
+ billId String @unique
+ bill Bill @relation(fields:[billId],references:[id])
+ reference String @unique
+ status String @default("DRAFT")
 }

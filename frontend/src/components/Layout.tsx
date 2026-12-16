@@ -34,7 +34,7 @@ const sections = [
     "Operations",
     [
       "inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing",
-      "billing",
+      "operations/claims","operations/shifts","operations/purchases","billing",
       "billing/receipts",
       "dashboard/operations",
       "dashboard/forecast",
@@ -50,7 +50,7 @@ const titles: Record<string, string> = {
   doctors: "Doctors",
   "medical-records": "Clinical records",
   inventory: "Inventory","pharmacy/batches":"Stock batches","pharmacy/prescriptions":"Prescriptions","pharmacy/dispensing":"Dispensing",
-  billing: "Invoices",
+  "operations/claims":"Insurance claims","operations/shifts":"Staff shifts","operations/purchases":"Purchase orders",billing: "Invoices",
   "billing/receipts": "Receipts",
   "dashboard/operations": "Reports",
   "dashboard/forecast": "Forecast",
