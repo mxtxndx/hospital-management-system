@@ -49,6 +49,10 @@ Radiology staff may record the numeric Study Instance UID with the report. Set V
 
 The assigned doctor can release separate discharge instructions to the linked patient from a discharge event. Internal notes are excluded. Review the text before submitting because release is final.
 
+## Optional mobile money verification
+
+By default staff record references manually. To require a read-only settlement lookup for MTN and Airtel, configure all four backend variables HMS_PAYMENT_LOOKUP_URL, HMS_PAYMENT_TOKEN, HMS_PAYMENT_MERCHANT and HMS_PAYMENT_CURRENCY. Partial configuration blocks these entries. Use a trusted HTTPS adapter with a dedicated read-only token. The server posts method and reference as JSON with bearer authentication. A successful JSON response must match method, reference, merchant, currency, billId and amount as a decimal string, with status SETTLED. The bill UUID must already be associated with the provider transaction. Receipts show the verification timestamp. No collections or refunds are initiated. Validate the adapter in a sandbox before deployment.
+
 ## Workflow limits
 
 - Patients can cancel their own future bookings after confirmation. A change of appointment time invalidates a pending cancellation.

@@ -4,6 +4,71 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { BillStatus } from "@prisma/client";
 
+export async function verifyMobile(
+  billId: string,
+  method: string,
+  reference: string,
+  amount: number,
+  config: NodeJS.ProcessEnv = process.env,
+  request: typeof fetch = fetch,
+) {
+  if (!["MTN", "AIRTEL"].includes(method)) return;
+  const {
+    HMS_PAYMENT_LOOKUP_URL: url,
+    HMS_PAYMENT_TOKEN: token,
+    HMS_PAYMENT_CURRENCY: currency,
+    HMS_PAYMENT_MERCHANT: merchant,
+  } = config;
+  if (!url && !token && !merchant && !currency) return;
+  try {
+    if (
+      !url ||
+      !token ||
+      !merchant ||
+      !currency ||
+      !/^([A-Z]{3})$/.test(currency)
+    )
+      throw Error();
+    const endpoint = new URL(url);
+    if (
+      endpoint.protocol !== "https:" ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    )
+      throw Error();
+    const response = await request(endpoint, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ method, reference }),
+    });
+    if (!response.ok) throw Error();
+    const result = (await response.json()) as Record<string, unknown>;
+    if (
+      result.status !== "SETTLED" ||
+      result.reference !== reference ||
+      result.method !== method ||
+      result.billId !== billId ||
+      result.merchant !== merchant ||
+      result.currency !== currency ||
+      typeof result.amount !== "string" ||
+      !/^[0-9]{1,14}([.][0-9]{1,2})?$/.test(result.amount) ||
+      !new Prisma.Decimal(result.amount).equals(amount)
+    )
+      throw Error();
+    return new Date();
+  } catch {
+    throw new ConflictException(
+      "Mobile payment could not be verified. Check the gateway and transaction details.",
+    );
+  }
+}
 @Injectable()
 export class BillingService {
   constructor(private prisma: PrismaService) {}
@@ -75,9 +140,15 @@ export class BillingService {
     method = "CASH",
     reference?: string,
   ) {
+    if (method !== "CASH" && !reference?.trim())
+      throw new ConflictException("Reference required");
+    const gatewayVerifiedAt = await verifyMobile(
+      id,
+      method,
+      reference?.trim() || "",
+      amount,
+    );
     return this.prisma.$transaction(async (tx) => {
-      if (method !== "CASH" && !reference?.trim())
-        throw new ConflictException("Reference required");
       const bill = await tx.bill.findUniqueOrThrow({ where: { id } });
       const paid = bill.paidAmount.plus(amount);
       if (bill.status !== "PENDING" || paid.gt(bill.totalAmount))
@@ -97,6 +168,7 @@ export class BillingService {
           billId: id,
           method,
           reference: reference?.trim() || null,
+          gatewayVerifiedAt,
         },
       });
     });
@@ -109,6 +181,7 @@ export class BillingService {
           id: true,
           method: true,
           reference: true,
+          gatewayVerifiedAt: true,
           reversesId: true,
           reason: true,
           billId: true,

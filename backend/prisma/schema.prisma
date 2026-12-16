@@ -230,6 +230,7 @@ model AuditLog {
 }
 
 model Payment {
+ gatewayVerifiedAt DateTime?
   closeoutId String?
   closeout   Closeout? @relation(fields: [closeoutId], references: [id])
   method     String    @default("UNSPECIFIED")

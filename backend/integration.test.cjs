@@ -740,6 +740,56 @@ test("clinical access and revocation", async (t) => {
       .quantity,
     7,
   );
+  const { verifyMobile } = require("./dist/billing/billing.service");
+  const settings = {
+    HMS_PAYMENT_LOOKUP_URL: "https://payments.invalid/lookup",
+    HMS_PAYMENT_TOKEN: "test",
+    HMS_PAYMENT_MERCHANT: "merchant",
+    HMS_PAYMENT_CURRENCY: "UGX",
+  };
+  const check = (patch) =>
+    verifyMobile(
+      "invoice",
+      "MTN",
+      "reference",
+      20,
+      settings,
+      async (url, options) => {
+        assert.deepEqual(JSON.parse(options.body), {
+          method: "MTN",
+          reference: "reference",
+        });
+        return {
+          ok: true,
+          json: async () => ({
+            method: "MTN",
+            reference: "reference",
+            status: "SETTLED",
+            merchant: "merchant",
+            billId: "invoice",
+            currency: "UGX",
+            amount: "20.00",
+            ...patch,
+          }),
+        };
+      },
+    );
+  assert.ok((await check({})) instanceof Date);
+  for (const patch of [
+    { method: "AIRTEL" },
+    { status: "PENDING" },
+    { currency: "USD" },
+    { amount: "20.01" },
+    { merchant: "other" },
+    { billId: "other" },
+    { reference: "other" },
+  ])
+    await assert.rejects(check(patch), /verified/);
+  await assert.rejects(
+    verifyMobile("invoice", "MTN", "reference", 20, {
+      HMS_PAYMENT_TOKEN: "test",
+    }),
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
