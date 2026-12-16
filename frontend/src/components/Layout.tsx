@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { NavLink, Navigate, useLocation } from "react-router-dom";
 import {
   MdDashboard,
@@ -147,6 +147,42 @@ const icons: Record<string, typeof MdPeople> = {
 };
 export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const token = localStorage.getItem("access_token");
+    let expires = Infinity;
+    try {
+      const payload = JSON.parse(
+        atob((token || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+      );
+      if (Number.isFinite(payload.exp)) expires = payload.exp * 1000;
+    } catch {
+      /* opaque test tokens still require server authentication */
+    }
+    function check() {
+      if (localStorage.getItem("access_token") !== token) {
+        window.location.replace("/login");
+        return;
+      }
+      if (Date.now() >= expires) {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("user");
+        window.location.replace("/login");
+      }
+    }
+    const timer = Number.isFinite(expires)
+      ? window.setTimeout(check, Math.max(0, expires - Date.now() + 50))
+      : undefined;
+    window.addEventListener("storage", check);
+    window.addEventListener("pageshow", check);
+    document.addEventListener("visibilitychange", check);
+    check();
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("storage", check);
+      window.removeEventListener("pageshow", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
   const path = useLocation().pathname.slice(1);
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const display: Record<string, string> = {

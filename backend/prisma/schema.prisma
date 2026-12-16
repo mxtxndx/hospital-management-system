@@ -273,17 +273,17 @@ model VisitEvent {
 }
 
 model Batch {
- recalledAt DateTime?
- recalledBy String?
- recallReason String?
-  id         String        @id @default(uuid())
-  itemId     String
-  item       InventoryItem @relation(fields: [itemId], references: [id])
-  lot        String
-  quantity   Int
-  expiry     DateTime
-  receivedBy String
-  fills      Dispensing[]
+  recalledAt   DateTime?
+  recalledBy   String?
+  recallReason String?
+  id           String        @id @default(uuid())
+  itemId       String
+  item         InventoryItem @relation(fields: [itemId], references: [id])
+  lot          String
+  quantity     Int
+  expiry       DateTime
+  receivedBy   String
+  fills        Dispensing[]
 
   @@unique([itemId, lot])
 }
@@ -302,17 +302,17 @@ model Prescription {
 }
 
 model Dispensing {
- recallReviewedBy String?
- recallReviewedAt DateTime?
- recallReview String?
-  id             String       @id @default(uuid())
-  batchId        String
-  batch          Batch        @relation(fields: [batchId], references: [id])
-  prescriptionId String
-  prescription   Prescription @relation(fields: [prescriptionId], references: [id])
-  actorId        String
-  quantity       Int
-  createdAt      DateTime     @default(now())
+  recallReviewedBy String?
+  recallReviewedAt DateTime?
+  recallReview     String?
+  id               String       @id @default(uuid())
+  batchId          String
+  batch            Batch        @relation(fields: [batchId], references: [id])
+  prescriptionId   String
+  prescription     Prescription @relation(fields: [prescriptionId], references: [id])
+  actorId          String
+  quantity         Int
+  createdAt        DateTime     @default(now())
 }
 
 model Bed {

@@ -87,7 +87,9 @@ api.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       error.config?.url !== "/auth/login" &&
-      localStorage.getItem("access_token")
+      localStorage.getItem("access_token") &&
+      error.config?.headers?.Authorization ===
+        "Bearer " + localStorage.getItem("access_token")
     ) {
       localStorage.removeItem("access_token");
       localStorage.removeItem("user");

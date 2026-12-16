@@ -68,3 +68,39 @@ for (const width of [1366, 390])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
   });
+
+for (const reason of ["expired", "other tab"]) {
+  test("clear calendar on " + reason, async ({ page, context }) => {
+    await page.route("**/api/**", (route) => route.fulfill({ json: [] }));
+    await page.goto("/login");
+    await page.evaluate((reason) => {
+      localStorage.setItem("user", JSON.stringify({ role: "RECEPTIONIST" }));
+      localStorage.setItem(
+        "access_token",
+        "a." +
+          btoa(
+            JSON.stringify({
+              exp:
+                Math.floor(Date.now() / 1000) +
+                (reason === "expired" ? 3 : 300),
+            }),
+          ) +
+          ".c",
+      );
+    }, reason);
+    await page.goto("/appointments");
+    await expect(page.getByText("Book appointment")).toBeVisible();
+    if (reason === "other tab") {
+      const tab = await context.newPage();
+      await tab.goto("/login");
+      await tab.evaluate(() => {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("user");
+      });
+    }
+    await expect(page).toHaveURL(/login$/, { timeout: 8000 });
+    expect(
+      await page.evaluate(() => localStorage.getItem("access_token")),
+    ).toBeNull();
+  });
+}
