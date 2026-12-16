@@ -14,7 +14,11 @@ export class AuthService {
 
   async validateUser(email: string, password: string, otp?: string) {
     const user = await this.usersService.findByEmail(email);
-    if (user && (await bcrypt.compare(password, user.passwordHash))) {
+    if (
+      user &&
+      !user.suspended &&
+      (await bcrypt.compare(password, user.passwordHash))
+    ) {
       const keys: Record<string, string> = JSON.parse(
         process.env.HMS_TOTP_KEYS || "{}",
       );

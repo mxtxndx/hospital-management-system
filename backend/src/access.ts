@@ -2,6 +2,9 @@ import { Query } from "@nestjs/common";
 import { IsOptional, IsIn } from "class-validator";
 import { dispatch, gateway, message } from "./reminder";
 import { IsBoolean } from "class-validator";
+class AccountState {
+  @IsBoolean() suspended!: boolean;
+}
 class SmsChoice {
   @IsBoolean() enabled!: boolean;
 }
@@ -90,10 +93,11 @@ export class Access extends AuthGuard("jwt") {
         id: true,
         role: true,
         sessionVersion: true,
+        suspended: true,
         doctor: { select: { id: true } },
       },
     });
-    if (!user || user.sessionVersion !== req.user.version)
+    if (!user || user.suspended || user.sessionVersion !== req.user.version)
       throw new UnauthorizedException();
     req.user = user;
     const permissions = roles[user.role] || [];
@@ -205,6 +209,21 @@ export class Summary {
     private db: PrismaService,
     private audit: AuditService,
   ) {}
+  @Post("account/:id") async accountState(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: AccountState,
+  ) {
+    if (req.user.role !== "ADMIN" || id === req.user.id)
+      throw new ConflictException("Cannot change this account");
+    const result = await this.db.user.updateMany({
+      where: { id, suspended: !input.suspended, role: { not: "ADMIN" } },
+      data: { suspended: input.suspended, sessionVersion: { increment: 1 } },
+    });
+    if (!result.count)
+      throw new ConflictException("Refresh users or check administrator role");
+    return { suspended: input.suspended };
+  }
   @Post("logout") logout(@Req() req: any) {
     return this.revoke(req.user.id);
   }

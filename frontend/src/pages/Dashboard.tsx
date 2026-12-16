@@ -1381,6 +1381,39 @@ function View() {
                       >
                         Revoke sessions
                       </Button>
+                      {r.role !== "ADMIN" && (
+                        <Button
+                          isDisabled={busy}
+                          onClick={async () => {
+                            if (
+                              !confirm(
+                                (r.suspended
+                                  ? "Restore access for "
+                                  : "Suspend and revoke sessions for ") +
+                                  r.email +
+                                  "?",
+                              )
+                            )
+                              return;
+                            setBusy(true);
+                            setError("");
+                            try {
+                              await api.post("/dashboard/account/" + r.id, {
+                                suspended: !r.suspended,
+                              });
+                              reload((n) => n + 1);
+                            } catch {
+                              setError(
+                                "Account status changed. Refresh the list.",
+                              );
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          {r.suspended ? "Restore access" : "Suspend access"}
+                        </Button>
+                      )}
                     </Td>
                   )}
                   {(action === "payment" && r.status !== "PENDING") ||

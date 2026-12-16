@@ -928,6 +928,15 @@ test("clinical access and revocation", async (t) => {
     where: { id: attachment.id },
     data: { payload: imageBytes },
   });
+  const adminActor = { user: { id: randomUUID(), role: "ADMIN" } };
+  await api("/dashboard/account/" + doc.userId, 403, { suspended: true });
+  await summary.accountState(adminActor, doc.userId, { suspended: true });
+  await api("/patients", 401);
+  await api("/auth/login", 401, { email, password: replacement });
+  await summary.accountState(adminActor, doc.userId, { suspended: false });
+  await api("/patients", 401);
+  token = (await api("/auth/login", 201, { email, password: replacement }))
+    .access_token;
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

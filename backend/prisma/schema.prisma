@@ -33,6 +33,7 @@ enum BillStatus {
 }
 
 model User {
+ suspended Boolean @default(false)
   consents       ConsentEvent[]
   amendments     Amendment[]
   closeouts      Closeout[]
