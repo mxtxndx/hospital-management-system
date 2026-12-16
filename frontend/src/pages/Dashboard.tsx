@@ -67,7 +67,7 @@ function View() {
   const [offset, setOffset] = useState(0);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
-  const fields = role==="NURSE"||role==="PHARMACIST"&&page==="pharmacy/prescriptions"?[]:forms[page] || [];
+  const fields = ["LAB","RADIOLOGY","NURSE"].includes(role)||role==="PHARMACIST"&&page==="pharmacy/prescriptions"?[]:forms[page] || [];
   useEffect(() => {
     let live = true;
     setData(null);
@@ -252,7 +252,7 @@ function View() {
                       {[
                         "DOCTOR",
                         "RECEPTIONIST",
-                        "NURSE","PHARMACIST",
+                        "LAB","RADIOLOGY","NURSE","PHARMACIST",
                         "ADMIN",
                         "PATIENT",
                       ].map((r) => (
@@ -301,7 +301,7 @@ function View() {
                 {new Date(event.createdAt).toLocaleString()} · {event.kind} — {event.note} {Object.entries(event.observations||{}).map(([k,v])=>label(k)+' '+v).join(' · ')}
               </Text>
             ))}
-            {role !== "RECEPTIONIST" && (role!=="NURSE"||["WAITING","INPATIENT"].includes(v.status)) && v.status !== "CLOSED" && (
+            {role !== "RECEPTIONIST" && !(role==="DOCTOR"&&["LAB_PENDING","LAB_VERIFY","IMAGING_PENDING","IMAGING_VERIFY"].includes(v.status)) && (role!=="NURSE"||["WAITING","INPATIENT"].includes(v.status)) && v.status !== "CLOSED" && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -315,10 +315,10 @@ function View() {
                     TRANSFER: "INPATIENT",
                     DISCHARGE: "INPATIENT",
                     LAB_ORDER: "CONSULTED",
-                    LAB_RESULT: "LAB_PENDING",
+                    LAB_RESULT: "LAB_PENDING",LAB_VERIFY:"LAB_VERIFY",
                     LAB_REVIEW: "LAB_REVIEW",
                     IMAGING_ORDER: "CONSULTED",
-                    IMAGING_REPORT: "IMAGING_PENDING",
+                    IMAGING_REPORT: "IMAGING_PENDING",IMAGING_VERIFY:"IMAGING_VERIFY",
                     IMAGING_REVIEW: "IMAGING_REVIEW",
                     TRIAGE: "WAITING",
                     CONSULT: "TRIAGED",
@@ -329,10 +329,10 @@ function View() {
                       <option key={kind}>{kind}</option>
                     ))}
                 </Select>
-                <Input
+                {["CONSULTED","INPATIENT"].includes(v.status)&&<Input
                   name="bed"
                   placeholder="Ward / bed code for admission or transfer"
-                />
+                />}
                 {['WAITING','INPATIENT'].includes(v.status)&&<SimpleGrid minChildWidth="125px" spacing={2}>{Object.entries({temperatureC:'Temp (°C)',pulseBpm:'Pulse (bpm)',systolicMmHg:'Systolic (mmHg)',diastolicMmHg:'Diastolic (mmHg)',weightKg:'Weight (kg)'}).map(([k,title])=><label key={k}>{title}<Input type="number" step="any" name={k}/></label>)}</SimpleGrid>}
                 <Input required name="note" placeholder="Visit note" />
                 <Button type="submit" isDisabled={busy}>

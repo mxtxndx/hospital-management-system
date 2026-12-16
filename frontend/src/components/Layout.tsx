@@ -62,6 +62,7 @@ const titles: Record<string, string> = {
 const roles: Record<string, string[]> = {
   DOCTOR: ["pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
   RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
+  LAB:["visits"],RADIOLOGY:["visits"],
   NURSE:["visits"],
   PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
   PATIENT: ["dashboard/portal"],
@@ -82,10 +83,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = useLocation().pathname.slice(1);
   const user = JSON.parse(localStorage.getItem("user") || "{}");
+  if(user.role==="LAB"||user.role==="RADIOLOGY")titles.visits=user.role==="LAB"?"Lab worklist":"Imaging worklist"
   const allowed = (p: string) =>
     p === "" || user.role === "ADMIN" || roles[user.role]?.includes(p);
   if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
     return <Navigate to="/" replace />;
+  if(!path&&["LAB","RADIOLOGY","NURSE"].includes(user.role))return <Navigate to="/visits" replace/>
   if (!path && user.role === "PATIENT")
     return <Navigate to="/dashboard/portal" replace />;
   async function logout() {

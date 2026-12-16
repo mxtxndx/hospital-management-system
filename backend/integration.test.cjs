@@ -106,7 +106,16 @@ test("clinical access and revocation", async (t) => {
     "DISCHARGE",
     "CLOSE",
   ])
-    await action(kind);
+    if(kind==='LAB_RESULT'){
+      const svc=app.get(require('./dist/visits').VisitsController)
+      const technician=async()=>({user:await db.user.create({data:{name:'Lab',role:'LAB',email:randomUUID()+'@example.org',passwordHash:await bcrypt.hash(password,4)}})})
+      const lab=await technician()
+      assert.ok((await svc.queue(lab)).some(row=>row.id===visit.id))
+      await svc.event(lab,visit.id,{kind,note:'Synthetic'})
+      const verification={kind:'LAB_VERIFY',note:'Verified'}
+      await assert.rejects(svc.event(lab,visit.id,verification))
+      await svc.event(await technician(),visit.id,verification)
+    }else await action(kind);
   const closed = await db.visit.findUnique({ where: { id: visit.id } });
   assert.equal(closed.status, "CLOSED");
   assert.equal(closed.bed, null);

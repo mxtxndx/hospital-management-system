@@ -24,10 +24,10 @@ export const steps = {
   TRANSFER: ["INPATIENT", "INPATIENT"],
   DISCHARGE: ["INPATIENT", "CONSULTED"],
   LAB_ORDER: ["CONSULTED", "LAB_PENDING"],
-  LAB_RESULT: ["LAB_PENDING", "LAB_REVIEW"],
+  LAB_RESULT: ["LAB_PENDING", "LAB_VERIFY"], LAB_VERIFY:["LAB_VERIFY","LAB_REVIEW"],
   LAB_REVIEW: ["LAB_REVIEW", "CONSULTED"],
   IMAGING_ORDER: ["CONSULTED", "IMAGING_PENDING"],
-  IMAGING_REPORT: ["IMAGING_PENDING", "IMAGING_REVIEW"],
+  IMAGING_REPORT: ["IMAGING_PENDING", "IMAGING_VERIFY"], IMAGING_VERIFY:["IMAGING_VERIFY","IMAGING_REVIEW"],
   IMAGING_REVIEW: ["IMAGING_REVIEW", "CONSULTED"],
   TRIAGE: ["WAITING", "TRIAGED"],
   CONSULT: ["TRIAGED", "CONSULTED"],
@@ -50,10 +50,16 @@ class Action {
 export class VisitsController {
   constructor(private db: PrismaService) {}
   @Post() create(@Req() req: any, @Body() data: CheckIn) {
-    if (["DOCTOR","NURSE"].includes(req.user.role)) throw new ForbiddenException();
+    if (["DOCTOR","NURSE","LAB","RADIOLOGY"].includes(req.user.role)) throw new ForbiddenException();
     return this.db.visit.create({ data });
   }
   @Get() queue(@Req() req: any) {
+    const prefix=req.user.role==='LAB'?'LAB':req.user.role==='RADIOLOGY'?'IMAGING':null
+    if(prefix)return this.db.visit.findMany({
+     where:{status:{in:[prefix+'_PENDING',prefix+'_VERIFY']}},
+     select:{id:true,ticket:true,status:true,patient:{select:{name:true}},doctor:{select:{user:{select:{name:true}}}},events:{where:{kind:{startsWith:prefix+'_'}},orderBy:{createdAt:'asc'}}},
+     orderBy:{ticket:'asc'}
+    })
     return this.db.visit.findMany({
       where:
         req.user.role === "DOCTOR" ? { doctor: { userId: req.user.id } } : {},
@@ -75,6 +81,9 @@ export class VisitsController {
   ) {
     if (req.user.role === "RECEPTIONIST") throw new ForbiddenException();
     if(req.user.role==='NURSE'&&!['TRIAGE','WARD_ROUND'].includes(data.kind))throw new ForbiddenException()
+    if(req.user.role==='LAB'&&!['LAB_RESULT','LAB_VERIFY'].includes(data.kind))throw new ForbiddenException()
+    if(req.user.role==='RADIOLOGY'&&!['IMAGING_REPORT','IMAGING_VERIFY'].includes(data.kind))throw new ForbiddenException()
+    if(req.user.role==='DOCTOR'&&['LAB_RESULT','LAB_VERIFY','IMAGING_REPORT','IMAGING_VERIFY'].includes(data.kind))throw new ForbiddenException()
     const {bed,observations,...rest}=data
     if(observations&&!['TRIAGE','WARD_ROUND'].includes(data.kind))throw new ConflictException('Observations require triage or a ward round')
     const event={...rest,...(observations?{observations:{...observations}}:{})}
@@ -88,6 +97,10 @@ export class VisitsController {
         : undefined;
     const [from, to] = steps[data.kind];
     return this.db.$transaction(async (tx) => {
+      if(data.kind.endsWith('_VERIFY')){
+        const previous=await tx.visitEvent.findFirst({where:{visitId:id,kind:data.kind==='LAB_VERIFY'?'LAB_RESULT':'IMAGING_REPORT'},orderBy:{createdAt:'desc'}})
+        if(!previous||previous.actorId===req.user.id)throw new ForbiddenException('A different staff member must verify')
+      }
       const changed = await tx.visit.updateMany({
         where: {
           id,
