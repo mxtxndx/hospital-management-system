@@ -5,6 +5,10 @@ import { PrismaService } from '../prisma/prisma.service';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
+  async consumeCode(id:string,counter:number){
+    const result=await this.prisma.user.updateMany({where:{id,otpCounter:{lt:counter}},data:{otpCounter:counter}})
+    return result.count===1
+  }
   async create(data: any) {
     return this.prisma.user.create({
       data,

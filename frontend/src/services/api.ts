@@ -16,8 +16,8 @@ api.interceptors.request.use((config) => {
 })
 
 export const authAPI = {
-  login: (email: string, password: string) =>
-    api.post('/auth/login', { email, password }),
+  login: (email: string, password: string,otp?:string) =>
+    api.post('/auth/login', { email, password,otp }),
   register: (email: string, password: string, name: string, role: string) =>
     api.post('/auth/register', { email, password, name, role }),
 }

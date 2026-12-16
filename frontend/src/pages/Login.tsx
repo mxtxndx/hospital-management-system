@@ -20,6 +20,7 @@ import { authAPI } from '../services/api'
 
 const Login = () => {
     const [email, setEmail] = useState('')
+    const [otp,setOtp]=useState('')
     const [password, setPassword] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const { colorMode, toggleColorMode } = useColorMode()
@@ -31,7 +32,7 @@ const Login = () => {
         setIsLoading(true)
 
         try {
-            const response = await authAPI.login(email, password)
+            const response = await authAPI.login(email, password,otp||undefined)
             const { access_token, user } = response.data
 
             localStorage.setItem('access_token', access_token)
@@ -108,6 +109,7 @@ const Login = () => {
                                         placeholder="********"
                                     />
                                 </FormControl>
+<FormControl><FormLabel>Authenticator code (if enabled)</FormLabel><Input inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)} maxLength={6}/></FormControl>
 
                                 <Button
                                     colorScheme="brand"

@@ -1,9 +1,10 @@
 import { Controller, Post, Body } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
-import { IsEmail, IsEnum, Length } from 'class-validator'
+import { IsOptional, Matches, IsEmail, IsEnum, Length } from 'class-validator'
 import { UserRole } from '@prisma/client'
 class LoginDto {
+ @IsOptional() @Matches(/^\d{6}$/) otp?:string
  @IsEmail() email!:string
  @Length(1,72) password!:string
 }
@@ -32,7 +33,7 @@ export class AuthController {
   async login(@Body() body: LoginDto) {
     const user = await this.authService.validateUser(
       body.email,
-      body.password,
+      body.password,body.otp,
     );
     return this.authService.login(user);
   }

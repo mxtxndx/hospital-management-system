@@ -20,11 +20,11 @@ import { Link, useLocation } from "react-router-dom";
 import api from "../services/api";
 
 const forms: Record<string, string[]> = {
-  "billing/receipts":[],
-  "dashboard/operations":[],
-  "dashboard/forecast":[],
-  "dashboard/links":["patientId","userId"],
-  visits:["patientId","doctorId"],
+  "billing/receipts": [],
+  "dashboard/operations": [],
+  "dashboard/forecast": [],
+  "dashboard/links": ["patientId", "userId"],
+  visits: ["patientId", "doctorId"],
   patients: ["name", "age", "gender", "contact"],
   doctors: ["userId", "specialization"],
   appointments: ["patientId", "doctorId", "date"],
@@ -35,9 +35,9 @@ const forms: Record<string, string[]> = {
   "dashboard/audit": [],
 };
 const permission: Record<string, string[]> = {
-  DOCTOR: ["visits","patients", "doctors", "appointments", "medical-records"],
-  RECEPTIONIST: ["visits","patients", "appointments", "doctors"],
-  PATIENT:["dashboard/portal"],
+  DOCTOR: ["visits", "patients", "doctors", "appointments", "medical-records"],
+  RECEPTIONIST: ["visits", "patients", "appointments", "doctors"],
+  PATIENT: ["dashboard/portal"],
   PHARMACIST: ["inventory"],
 };
 const label = (key: string) =>
@@ -69,8 +69,8 @@ function View() {
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
-  const [patientSearch, setPatientSearch]=useState("")
-  const [editing,setEditing]=useState<any>(null)
+  const [patientSearch, setPatientSearch] = useState("");
+  const [editing, setEditing] = useState<any>(null);
   const fields = forms[page] || [];
   useEffect(() => {
     let live = true;
@@ -83,7 +83,12 @@ function View() {
           page === "patients" ? { skip: offset, take: 25, search } : undefined,
       }),
       ...requests.map((f) =>
-        api.get("/" + f.replace("Id", "s"), { params: { take: 100, search: f==="patientId"?patientSearch:undefined } }),
+        api.get("/" + f.replace("Id", "s"), {
+          params: {
+            take: 100,
+            search: f === "patientId" ? patientSearch : undefined,
+          },
+        }),
       ),
     ])
       .then(([res, ...refs]) => {
@@ -103,9 +108,15 @@ function View() {
     return () => {
       live = false;
     };
-  }, [page, revision, offset, search,patientSearch]);
+  }, [page, revision, offset, search, patientSearch]);
   async function save(form: HTMLFormElement, url: string, patch = false) {
-    if(page==="dashboard/links"&&!window.confirm("Have you verified this account and patient identity? This grants access to appointments and bills."))return;
+    if (
+      page === "dashboard/links" &&
+      !window.confirm(
+        "Have you verified this account and patient identity? This grants access to appointments and bills.",
+      )
+    )
+      return;
     setBusy(true);
     setError("");
     const body: any = Object.fromEntries(new FormData(form));
@@ -118,8 +129,13 @@ function View() {
       delete body.description;
     }
     try {
-      await api.request({ url, method: editing?"PUT":patch ? "PATCH" : "POST", data: body });
-      setEditing(null);form.reset();
+      await api.request({
+        url,
+        method: editing ? "PUT" : patch ? "PATCH" : "POST",
+        data: body,
+      });
+      setEditing(null);
+      form.reset();
       reload((x) => x + 1);
     } catch {
       setError("Unable to save. Check the values and refresh before retrying.");
@@ -164,8 +180,16 @@ function View() {
         ))}
       </Stack>
       <Heading textTransform="capitalize">{label(page)}</Heading>
-      {page==="dashboard/operations"&&<Button onClick={()=>window.print()}>Print report</Button>}
-      {page==="dashboard/forecast"&&<Text>Daily visits based on the previous four matching weekdays in UTC. Missing days count as zero. Incomplete history can underestimate demand.</Text>}
+      {page === "dashboard/operations" && (
+        <Button onClick={() => window.print()}>Print report</Button>
+      )}
+      {page === "dashboard/forecast" && (
+        <Text>
+          Daily visits based on the previous four matching weekdays in UTC.
+          Missing days count as zero. Incomplete history can underestimate
+          demand.
+        </Text>
+      )}
       {error && (
         <Text role="alert" color="red.600">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>
@@ -182,18 +206,30 @@ function View() {
           ))}
         </SimpleGrid>
       )}
-      {fields.includes("patientId")&&<Input value={patientSearch} placeholder="Find patient by name or contact" onChange={e=>setPatientSearch(e.target.value)}/>}
-      {data && !(role==="DOCTOR" && ["appointments","visits"].includes(page)) &&
+      {fields.includes("patientId") && (
+        <Input
+          value={patientSearch}
+          placeholder="Find patient by name or contact"
+          onChange={(e) => setPatientSearch(e.target.value)}
+        />
+      )}
+      {data &&
+        !(role === "DOCTOR" && ["appointments", "visits"].includes(page)) &&
         fields.length > 0 &&
         (admin ||
           (page !== "doctors" &&
             (page !== "patients" || role === "RECEPTIONIST"))) && (
-          <form key={editing?.id||"new"}
+          <form
+            key={editing?.id || "new"}
             onSubmit={(e) => {
               e.preventDefault();
               save(
                 e.currentTarget,
-                editing?"/patients/"+editing.id:page === "users" ? "/auth/register" : "/" + page,
+                editing
+                  ? "/patients/" + editing.id
+                  : page === "users"
+                    ? "/auth/register"
+                    : "/" + page,
               );
             }}
           >
@@ -203,36 +239,53 @@ function View() {
                   {label(f)}
                   {options[f] ? (
                     <Select required name={f} placeholder="Choose">
-                      {options[f].filter(o=>f!=="userId"||o.role===(page==="dashboard/links"?"PATIENT":"DOCTOR")).map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.name || o.user?.name}{" "}
-                          {o.contact || o.specialization || o.email}
-                        </option>
-                      ))}
+                      {options[f]
+                        .filter(
+                          (o) =>
+                            f !== "userId" ||
+                            o.role ===
+                              (page === "dashboard/links"
+                                ? "PATIENT"
+                                : "DOCTOR"),
+                        )
+                        .map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name || o.user?.name}{" "}
+                            {o.contact || o.specialization || o.email}
+                          </option>
+                        ))}
                     </Select>
                   ) : f === "role" ? (
                     <Select name={f}>
-                      {["DOCTOR", "RECEPTIONIST", "PHARMACIST", "ADMIN","PATIENT"].map(
-                        (r) => (
-                          <option key={r}>{r}</option>
-                        ),
-                      )}
+                      {[
+                        "DOCTOR",
+                        "RECEPTIONIST",
+                        "PHARMACIST",
+                        "ADMIN",
+                        "PATIENT",
+                      ].map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
                     </Select>
                   ) : (
                     <Input
                       required
                       name={f}
-                      defaultValue={editing?.[f]} type={types[f] || "text"}
+                      defaultValue={editing?.[f]}
+                      type={types[f] || "text"}
                       step={f === "amount" ? ".01" : undefined}
                     />
                   )}
                 </label>
               ))}
               <Button type="submit" colorScheme="teal" isDisabled={busy}>
-                {editing?"Save changes":"Create"}
+                {editing ? "Save changes" : "Create"}
               </Button>
             </SimpleGrid>
-          {editing&&<Button onClick={()=>setEditing(null)}>Cancel edit</Button>}</form>
+            {editing && (
+              <Button onClick={() => setEditing(null)}>Cancel edit</Button>
+            )}
+          </form>
         )}
       {page === "patients" && (
         <Input
@@ -244,19 +297,65 @@ function View() {
           }}
         />
       )}
-      {page==="visits" && rows.map(v=><Box key={v.id} p={4} borderWidth="1px">
- <Heading size="sm">#{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status} {v.bed}</Heading>
- {v.events?.map((event:any)=><Text key={event.id}>{event.kind} — {event.note}</Text>)}
- {role!=="RECEPTIONIST"&&v.status!=="CLOSED"&&<form onSubmit={e=>{e.preventDefault();save(e.currentTarget,"/visits/"+v.id+"/event",true)}}>
- <Select name="kind">{Object.entries({ADMIT:'CONSULTED',WARD_ROUND:'INPATIENT',TRANSFER:'INPATIENT',DISCHARGE:'INPATIENT',LAB_ORDER:'CONSULTED',LAB_RESULT:'LAB_PENDING',LAB_REVIEW:'LAB_REVIEW',IMAGING_ORDER:'CONSULTED',IMAGING_REPORT:'IMAGING_PENDING',IMAGING_REVIEW:'IMAGING_REVIEW',TRIAGE:"WAITING",CONSULT:"TRIAGED",CLOSE:"CONSULTED"}).filter(([,status])=>status===v.status).map(([kind])=><option key={kind}>{kind}</option>)}</Select>
- <Input name="bed" placeholder="Ward / bed code for admission or transfer"/><Input required name="note" placeholder="Visit note"/><Button type="submit" isDisabled={busy}>Record</Button></form>}
- </Box>)}
-      {page!=="visits"&&Array.isArray(data) && (
+      {page === "visits" &&
+        rows.map((v) => (
+          <Box key={v.id} p={4} borderWidth="1px">
+            <Heading size="sm">
+              #{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}{" "}
+              {v.bed}
+            </Heading>
+            {v.events?.map((event: any) => (
+              <Text key={event.id}>
+                {event.kind} — {event.note}
+              </Text>
+            ))}
+            {role !== "RECEPTIONIST" && v.status !== "CLOSED" && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  save(e.currentTarget, "/visits/" + v.id + "/event", true);
+                }}
+              >
+                <Select name="kind">
+                  {Object.entries({
+                    ADMIT: "CONSULTED",
+                    WARD_ROUND: "INPATIENT",
+                    TRANSFER: "INPATIENT",
+                    DISCHARGE: "INPATIENT",
+                    LAB_ORDER: "CONSULTED",
+                    LAB_RESULT: "LAB_PENDING",
+                    LAB_REVIEW: "LAB_REVIEW",
+                    IMAGING_ORDER: "CONSULTED",
+                    IMAGING_REPORT: "IMAGING_PENDING",
+                    IMAGING_REVIEW: "IMAGING_REVIEW",
+                    TRIAGE: "WAITING",
+                    CONSULT: "TRIAGED",
+                    CLOSE: "CONSULTED",
+                  })
+                    .filter(([, status]) => status === v.status)
+                    .map(([kind]) => (
+                      <option key={kind}>{kind}</option>
+                    ))}
+                </Select>
+                <Input
+                  name="bed"
+                  placeholder="Ward / bed code for admission or transfer"
+                />
+                <Input required name="note" placeholder="Visit note" />
+                <Button type="submit" isDisabled={busy}>
+                  Record
+                </Button>
+              </form>
+            )}
+          </Box>
+        ))}
+      {page !== "visits" && Array.isArray(data) && (
         <TableContainer>
           <Table>
             <Thead>
               <Tr>
-                {page==="patients"&&role!=="DOCTOR"&&<Th>Actions</Th>}{cols.map((k) => (
+                {page === "patients" && role !== "DOCTOR" && <Th>Actions</Th>}
+                {cols.map((k) => (
                   <Th key={k}>{label(k)}</Th>
                 ))}
                 {action && <Th>Update</Th>}
@@ -265,7 +364,11 @@ function View() {
             <Tbody>
               {rows.map((r) => (
                 <Tr key={r.id}>
-{page==="patients"&&role!=="DOCTOR"&&<Td><Button onClick={()=>setEditing(r)}>Edit</Button></Td>}
+                  {page === "patients" && role !== "DOCTOR" && (
+                    <Td>
+                      <Button onClick={() => setEditing(r)}>Edit</Button>
+                    </Td>
+                  )}
                   {cols.map((k) => (
                     <Td key={k}>
                       {r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}

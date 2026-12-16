@@ -1,8 +1,14 @@
-import {Body,ConflictException} from '@nestjs/common'
-import {IsUUID} from 'class-validator'
-class AccountLink { @IsUUID() patientId!:string; @IsUUID() userId!:string }
+import { Body, ConflictException } from "@nestjs/common";
+import { IsUUID } from "class-validator";
+class AccountLink {
+  @IsUUID() patientId!: string;
+  @IsUUID() userId!: string;
+}
 import {
-  Controller, Post, Param, ParseUUIDPipe,
+  Controller,
+  Post,
+  Param,
+  ParseUUIDPipe,
   Get,
   Injectable,
   ExecutionContext,
@@ -14,8 +20,14 @@ import { PrismaService } from "./prisma/prisma.service";
 import { AuditService } from "./audit/audit.service";
 
 const roles: Record<string, string[]> = {
-  RECEPTIONIST: ["visits","patients", "appointments", "GET doctors"],
-  DOCTOR: ["visits","GET patients", "GET doctors", "appointments", "medical-records"],
+  RECEPTIONIST: ["visits", "patients", "appointments", "GET doctors"],
+  DOCTOR: [
+    "visits",
+    "GET patients",
+    "GET doctors",
+    "appointments",
+    "medical-records",
+  ],
   PHARMACIST: ["inventory"],
 };
 @Injectable()
@@ -38,9 +50,15 @@ export class Access extends AuthGuard("jwt") {
     await super.canActivate(ctx);
     const user = await this.db.user.findUnique({
       where: { id: req.user.id },
-      select: { id: true, role: true, sessionVersion:true, doctor:{select:{id:true}} },
+      select: {
+        id: true,
+        role: true,
+        sessionVersion: true,
+        doctor: { select: { id: true } },
+      },
     });
-    if (!user || user.sessionVersion!==req.user.version) throw new UnauthorizedException();
+    if (!user || user.sessionVersion !== req.user.version)
+      throw new UnauthorizedException();
     req.user = user;
     const permissions = roles[user.role] || [];
     let allowed =
@@ -51,18 +69,51 @@ export class Access extends AuthGuard("jwt") {
             permissions.includes(resource) ||
             permissions.includes(req.method + " " + resource))));
 
-    if(resource==='summary' && method==='portal' && user.role==='PATIENT')allowed=true
-    if(resource==='summary' && method==='logout') allowed=true
-    if(user.role==='DOCTOR' && ['medical-records','appointments','patients'].includes(resource)){
-      const doctorId=user.doctor?.id
-      if(!doctorId) allowed=false
-      else if(method==='create'){
-        allowed=allowed && req.body.doctorId===doctorId && resource==='medical-records' && typeof req.body.patientId==='string' &&
-          !!await this.db.appointment.findFirst({where:{doctorId,patientId:req.body.patientId,status:{in:['BOOKED','COMPLETED']}}})
-      } else if(req.params.id || req.params.patientId){
-        const id=req.params.id
-        if(resource==='medical-records' && id) allowed=allowed && !!await this.db.medicalRecord.findFirst({where:{id,doctorId}})
-        else allowed=allowed && !!await this.db.appointment.findFirst({where:{doctorId,...(resource==='appointments'?{id}:{patientId:id||req.params.patientId})}})
+    if (
+      resource === "summary" &&
+      method === "portal" &&
+      user.role === "PATIENT"
+    )
+      allowed = true;
+    if (resource === "summary" && method === "logout") allowed = true;
+    if (
+      user.role === "DOCTOR" &&
+      ["medical-records", "appointments", "patients"].includes(resource)
+    ) {
+      const doctorId = user.doctor?.id;
+      if (!doctorId) allowed = false;
+      else if (method === "create") {
+        allowed =
+          allowed &&
+          req.body.doctorId === doctorId &&
+          resource === "medical-records" &&
+          typeof req.body.patientId === "string" &&
+          !!(await this.db.appointment.findFirst({
+            where: {
+              doctorId,
+              patientId: req.body.patientId,
+              status: { in: ["BOOKED", "COMPLETED"] },
+            },
+          }));
+      } else if (req.params.id || req.params.patientId) {
+        const id = req.params.id;
+        if (resource === "medical-records" && id)
+          allowed =
+            allowed &&
+            !!(await this.db.medicalRecord.findFirst({
+              where: { id, doctorId },
+            }));
+        else
+          allowed =
+            allowed &&
+            !!(await this.db.appointment.findFirst({
+              where: {
+                doctorId,
+                ...(resource === "appointments"
+                  ? { id }
+                  : { patientId: id || req.params.patientId }),
+              },
+            }));
       }
     }
     await this.audit.log(
@@ -79,54 +130,138 @@ export class Summary {
     private db: PrismaService,
     private audit: AuditService,
   ) {}
-  @Post('logout') logout(@Req() req:any){return this.revoke(req.user.id)}
-  @Post('revoke/:id') revoke(@Param('id',ParseUUIDPipe) id:string){
-    return this.db.user.update({where:{id},data:{sessionVersion:{increment:1}},select:{id:true}})
+  @Post("logout") logout(@Req() req: any) {
+    return this.revoke(req.user.id);
   }
-  @Get("operations") async operations(){
-   const [visits, accounts, stock] = await Promise.all([
-    this.db.visit.groupBy({by:['status'],orderBy:{status:'asc'},_count:true}),
-    this.db.bill.groupBy({by:['status'],orderBy:{status:'asc'},_count:true,_sum:{totalAmount:true,paidAmount:true}}),
-    this.db.inventoryItem.findMany({where:{stock:{lte:this.db.inventoryItem.fields.lowStockAlert}},select:{name:true,stock:true}})
-   ])
-   return [
-    ...visits.map(v=>({category:'Visits',group:v.status,count:v._count,balance:null})),
-    ...accounts.map(a=>({category:'Invoices',group:a.status,count:a._count,balance:a.status==='CANCELLED'?null:a._sum?.totalAmount?.minus(a._sum?.paidAmount||0).toFixed(2)})),
-    ...stock.map(i=>({category:'Low stock',group:i.name,count:i.stock,balance:null}))
-   ]
+  @Post("revoke/:id") revoke(@Param("id", ParseUUIDPipe) id: string) {
+    return this.db.user.update({
+      where: { id },
+      data: { sessionVersion: { increment: 1 } },
+      select: { id: true },
+    });
   }
-  @Post('links') async link(@Body() data:AccountLink){
-   const account=await this.db.user.findUnique({where:{id:data.userId}})
-   if(account?.role!=='PATIENT')throw new ConflictException('Patient account required')
-   const linked=await this.db.patient.updateMany({where:{id:data.patientId,accountId:null},data:{accountId:data.userId}})
-   if(!linked.count)throw new ConflictException('Patient missing or already linked')
-   return linked
-  }
-  @Get('links') links(){return this.db.patient.findMany({where:{accountId:{not:null}},select:{name:true,accountId:true}})}
-  @Get('portal') async portal(@Req() req:any){
-    const patient=await this.db.patient.findUnique({where:{accountId:req.user.id},select:{
-      appointments:{select:{date:true,status:true,doctor:{select:{user:{select:{name:true}}}}}},
-      bills:{select:{createdAt:true,totalAmount:true,paidAmount:true,status:true}}
-    }})
-    if(!patient)return []
+  @Get("operations") async operations() {
+    const [visits, accounts, stock] = await Promise.all([
+      this.db.visit.groupBy({
+        by: ["status"],
+        orderBy: { status: "asc" },
+        _count: true,
+      }),
+      this.db.bill.groupBy({
+        by: ["status"],
+        orderBy: { status: "asc" },
+        _count: true,
+        _sum: { totalAmount: true, paidAmount: true },
+      }),
+      this.db.inventoryItem.findMany({
+        where: { stock: { lte: this.db.inventoryItem.fields.lowStockAlert } },
+        select: { name: true, stock: true },
+      }),
+    ]);
     return [
-     ...patient.appointments.map(a=>({type:'Appointment',date:a.date,status:a.status,doctor:a.doctor.user.name,total:null,paid:null})),
-     ...patient.bills.map(a=>({type:'Invoice',date:a.createdAt,status:a.status,doctor:null,total:a.totalAmount,paid:a.paidAmount}))
-    ]
+      ...visits.map((v) => ({
+        category: "Visits",
+        group: v.status,
+        count: v._count,
+        balance: null,
+      })),
+      ...accounts.map((a) => ({
+        category: "Invoices",
+        group: a.status,
+        count: a._count,
+        balance:
+          a.status === "CANCELLED"
+            ? null
+            : a._sum?.totalAmount?.minus(a._sum?.paidAmount || 0).toFixed(2),
+      })),
+      ...stock.map((i) => ({
+        category: "Low stock",
+        group: i.name,
+        count: i.stock,
+        balance: null,
+      })),
+    ];
   }
-  @Get('forecast') async forecast(){
-    const end=new Date()
-    end.setUTCHours(0,0,0,0)
-    const day=86400000
-    const visits=await this.db.visit.findMany({
-      where:{createdAt:{gte:new Date(+end-28*day),lt:end}},
-      select:{createdAt:true}
-    })
-    return Array.from({length:7},(_,index)=>{
-      const date=new Date(+end+index*day)
-      const volume=visits.filter(v=>v.createdAt.getUTCDay()===date.getUTCDay()).length
-      return {dateUTC:date.toISOString().slice(0,10),visitsLastFourMatchingWeekdays:volume,expectedVisits:Math.round(volume/4)}
-    })
+  @Post("links") async link(@Body() data: AccountLink) {
+    const account = await this.db.user.findUnique({
+      where: { id: data.userId },
+    });
+    if (account?.role !== "PATIENT")
+      throw new ConflictException("Patient account required");
+    const linked = await this.db.patient.updateMany({
+      where: { id: data.patientId, accountId: null },
+      data: { accountId: data.userId },
+    });
+    if (!linked.count)
+      throw new ConflictException("Patient missing or already linked");
+    return linked;
+  }
+  @Get("links") links() {
+    return this.db.patient.findMany({
+      where: { accountId: { not: null } },
+      select: { name: true, accountId: true },
+    });
+  }
+  @Get("portal") async portal(@Req() req: any) {
+    const patient = await this.db.patient.findUnique({
+      where: { accountId: req.user.id },
+      select: {
+        appointments: {
+          select: {
+            date: true,
+            status: true,
+            doctor: { select: { user: { select: { name: true } } } },
+          },
+        },
+        bills: {
+          select: {
+            createdAt: true,
+            totalAmount: true,
+            paidAmount: true,
+            status: true,
+          },
+        },
+      },
+    });
+    if (!patient) return [];
+    return [
+      ...patient.appointments.map((a) => ({
+        type: "Appointment",
+        date: a.date,
+        status: a.status,
+        doctor: a.doctor.user.name,
+        total: null,
+        paid: null,
+      })),
+      ...patient.bills.map((a) => ({
+        type: "Invoice",
+        date: a.createdAt,
+        status: a.status,
+        doctor: null,
+        total: a.totalAmount,
+        paid: a.paidAmount,
+      })),
+    ];
+  }
+  @Get("forecast") async forecast() {
+    const end = new Date();
+    end.setUTCHours(0, 0, 0, 0);
+    const day = 86400000;
+    const visits = await this.db.visit.findMany({
+      where: { createdAt: { gte: new Date(+end - 28 * day), lt: end } },
+      select: { createdAt: true },
+    });
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(+end + index * day);
+      const volume = visits.filter(
+        (v) => v.createdAt.getUTCDay() === date.getUTCDay(),
+      ).length;
+      return {
+        dateUTC: date.toISOString().slice(0, 10),
+        visitsLastFourMatchingWeekdays: volume,
+        expectedVisits: Math.round(volume / 4),
+      };
+    });
   }
   @Get("audit") logs() {
     return this.audit.getLogs(0, 100);

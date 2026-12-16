@@ -30,6 +30,7 @@ enum BillStatus {
 
 model User {
  patient Patient?
+  otpCounter BigInt @default(0)
   sessionVersion Int @default(0)
   id            String   @id @default(uuid())
   name          String
