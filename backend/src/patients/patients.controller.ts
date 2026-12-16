@@ -1,3 +1,4 @@
+import * as D from '../inputs'
 import {
   Controller,
   Get,
@@ -18,18 +19,18 @@ export class PatientsController {
   constructor(private patientsService: PatientsService) {}
 
   @Post()
-  async create(@Body() data: any) {
+  async create(@Body() data: D.CreatePatients) {
     return this.patientsService.create(data);
   }
 
   @Get()
   async findAll(
-    @Query('skip') skip?: string,
+    @Query('search') search?: string, @Query('skip') skip?: string,
     @Query('take') take?: string,
   ) {
     return this.patientsService.findAll(
       parseInt(skip || '0'),
-      parseInt(take || '10'),
+      Math.min(100,parseInt(take || '10')), search,
     );
   }
 
@@ -39,7 +40,7 @@ export class PatientsController {
   }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body() data: any) {
+  async update(@Param('id') id: string, @Body() data: D.UpdatePatients) {
     return this.patientsService.update(id, data);
   }
 
@@ -48,3 +49,4 @@ export class PatientsController {
     return this.patientsService.delete(id);
   }
 }
+

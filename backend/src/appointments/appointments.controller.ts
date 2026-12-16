@@ -1,3 +1,4 @@
+import * as D from '../inputs'
 import {
     Controller,
     Get,
@@ -18,12 +19,7 @@ export class AppointmentsController {
     @Post()
     create(
         @Body()
-        createAppointmentDto: {
-            patientId: string;
-            doctorId: string;
-            date: string;
-            notes?: string;
-        },
+        createAppointmentDto: D.CreateAppointments,
     ) {
         return this.appointmentsService.create({
             ...createAppointmentDto,
@@ -44,9 +40,9 @@ export class AppointmentsController {
     @Patch(':id/status')
     updateStatus(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body('status') status: AppointmentStatus,
+        @Body() body: D.Status,
     ) {
-        return this.appointmentsService.updateStatus(id, status);
+        return this.appointmentsService.updateStatus(id, body.status);
     }
 
     @Delete(':id')

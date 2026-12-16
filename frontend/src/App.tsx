@@ -1,5 +1,5 @@
 import { ChakraProvider } from '@chakra-ui/react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import theme from './theme/theme'
 import Layout from './components/Layout'
 import AuthGuard from './components/AuthGuard'
@@ -25,17 +25,17 @@ function App() {
           />
 
           <Route
-            path="/patients"
+            path="/*"
             element={
               <AuthGuard>
                 <Layout>
-                  <Dashboard /> {/* Temporary until Patients list is ready */}
+                  <Dashboard /> 
                 </Layout>
               </AuthGuard>
             }
           />
 
-          <Route path="*" element={<Navigate to="/" />} />
+          
         </Routes>
       </Router>
     </ChakraProvider>
@@ -43,3 +43,4 @@ function App() {
 }
 
 export default App
+

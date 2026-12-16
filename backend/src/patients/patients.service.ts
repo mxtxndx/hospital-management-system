@@ -9,18 +9,18 @@ export class PatientsService {
     return this.prisma.patient.create({ data });
   }
 
-  async findAll(skip = 0, take = 10) {
+  async findAll(skip = 0, take = 10, search="") {
     return this.prisma.patient.findMany({
-      skip,
+      where:{OR:[{name:{contains:search,mode:"insensitive"}},{contact:{contains:search}}]},orderBy:{createdAt:"desc"},skip,
       take,
-      include: { appointments: true, bills: true },
+      select:{id:true,name:true,age:true,gender:true,contact:true},
     });
   }
 
   async findById(id: string) {
     return this.prisma.patient.findUnique({
       where: { id },
-      include: { appointments: true, bills: true, records: true },
+      select:{id:true,name:true,age:true,gender:true,contact:true},
     });
   }
 
@@ -32,3 +32,4 @@ export class PatientsService {
     return this.prisma.patient.delete({ where: { id } });
   }
 }
+

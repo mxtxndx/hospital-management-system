@@ -48,17 +48,11 @@ export class InventoryService {
     }
 
     async updateStock(id: string, quantity: number) {
-        const item = await this.findOne(id);
-        const newStock = item.stock + quantity;
-
-        if (newStock < 0) {
-            throw new ConflictException('Insufficient stock');
-        }
-
-        return this.prisma.inventoryItem.update({
-            where: { id },
-            data: { stock: newStock },
-        });
+        const updated = await this.prisma.inventoryItem.updateMany({
+          where:{id,stock:{gte:Math.max(0,-quantity)}},data:{stock:{increment:quantity}}
+        })
+        if(!updated.count) throw new ConflictException('Item missing or insufficient stock')
+        return this.findOne(id)
     }
 
     async getLowStockItems() {

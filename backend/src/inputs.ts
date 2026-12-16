@@ -1,0 +1,109 @@
+import {
+  IsUUID,
+  IsInt,
+  Min,
+  Max,
+  Length,
+  IsISO8601,
+  ValidateIf,
+  IsArray,
+  ArrayNotEmpty,
+  ValidateNested,
+  IsNumber,
+  IsEnum,
+} from "class-validator";
+import { Type } from "class-transformer";
+import { AppointmentStatus } from "@prisma/client";
+export class Status {
+  @IsEnum(AppointmentStatus) status!: AppointmentStatus;
+}
+export class Payment {
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) amount!: number;
+}
+export class Quantity {
+  @IsInt() quantity!: number;
+}
+class Line extends Payment {
+  @Length(1, 200) description!: string;
+  @ValidateIf((_, v) => v !== undefined) @IsUUID() itemId?: string;
+}
+export class CreatePatients {
+  @Length(1, 2000) name!: string;
+  @IsInt() @Min(0) @Max(130) age!: number;
+  @Length(1, 2000) gender!: string;
+  @Length(1, 2000) contact!: string;
+}
+export class UpdatePatients {
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) name?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(130)
+  age?: number;
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) gender?: string;
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) contact?: string;
+}
+export class CreateAppointments {
+  @IsUUID() patientId!: string;
+  @IsUUID() doctorId!: string;
+  @IsISO8601({ strict: true }) date!: string;
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) notes?: string;
+}
+export class UpdateAppointments {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  date?: string;
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) notes?: string;
+}
+export class CreateDoctors {
+  @IsUUID() userId!: string;
+  @Length(1, 2000) specialization!: string;
+}
+export class UpdateDoctors {
+  @ValidateIf((_, v) => v !== undefined)
+  @Length(1, 2000)
+  specialization?: string;
+}
+export class CreateMedicalRecords {
+  @IsUUID() patientId!: string;
+  @IsUUID() doctorId!: string;
+  @Length(1, 2000) diagnosis!: string;
+  @Length(1, 2000) prescription!: string;
+}
+export class UpdateMedicalRecords {
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) diagnosis?: string;
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) prescription?: string;
+}
+export class CreateInventory {
+  @Length(1, 2000) name!: string;
+  @IsInt() @Min(0) @Max(2147483647) stock!: number;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  lowStockAlert?: number;
+}
+export class UpdateInventory {
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) name?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  lowStockAlert?: number;
+}
+export class CreateBilling {
+  @IsUUID() patientId!: string;
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => Line)
+  items!: Line[];
+}
+export class UpdateBilling {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => Line)
+  items?: Line[];
+}

@@ -1,140 +1,316 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from "react";
 import {
-    Box,
-    SimpleGrid,
-    Stat,
-    StatLabel,
-    StatNumber,
-    VStack,
-    Heading,
-    Text,
-    Icon,
-    HStack,
-    Container,
-    Spinner,
-} from '@chakra-ui/react'
-import { MdPeople, MdEvent, MdDescription, MdAttachMoney } from 'react-icons/md'
-import { patientsAPI, appointmentsAPI, billingAPI } from '../services/api'
+  Box,
+  Button,
+  Heading,
+  Input,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  Table,
+  Thead,
+  Tbody,
+  Tr,
+  Th,
+  Td,
+  TableContainer,
+} from "@chakra-ui/react";
+import { Link, useLocation } from "react-router-dom";
+import api from "../services/api";
 
-const Dashboard = () => {
-    const [stats, setStats] = useState({
-        patients: 0,
-        appointments: 0,
-        bills: 0,
-        loading: true,
-    })
-
-    useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const [patients, appointments, bills] = await Promise.all([
-                    patientsAPI.getAll(0, 1),
-                    appointmentsAPI.getAll(),
-                    billingAPI.getAll(),
-                ])
-
-                setStats({
-                    patients: patients.data.length || 0,
-                    appointments: appointments.data.length || 0,
-                    bills: bills.data.length || 0,
-                    loading: false,
-                })
-            } catch (error) {
-                console.error('Failed to fetch dashboard stats', error)
-                setStats((prev) => ({ ...prev, loading: false }))
-            }
+const forms: Record<string, string[]> = {
+  patients: ["name", "age", "gender", "contact"],
+  doctors: ["userId", "specialization"],
+  appointments: ["patientId", "doctorId", "date"],
+  "medical-records": ["patientId", "doctorId", "diagnosis", "prescription"],
+  inventory: ["name", "stock", "lowStockAlert"],
+  billing: ["patientId", "description", "amount"],
+  users: ["name", "email", "password", "role"],
+  "dashboard/audit": [],
+};
+const permission: Record<string, string[]> = {
+  DOCTOR: ["patients", "doctors", "appointments", "medical-records"],
+  RECEPTIONIST: ["patients", "appointments", "doctors"],
+  PHARMACIST: ["inventory"],
+};
+const label = (key: string) =>
+  key
+    .replace(/Id$/, "")
+    .replace(/([A-Z])/g, " $1")
+    .replace(/[-/]/g, " ");
+const types: Record<string, string> = {
+  age: "number",
+  stock: "number",
+  amount: "number",
+  lowStockAlert: "number",
+  date: "datetime-local",
+  password: "password",
+  email: "email",
+};
+export default function Dashboard() {
+  return <View key={useLocation().pathname} />;
+}
+function View() {
+  const page = useLocation().pathname.slice(1) || "dashboard";
+  const role = JSON.parse(localStorage.getItem("user") || "{}").role;
+  const admin = role === "ADMIN";
+  const pages = admin ? Object.keys(forms) : permission[role] || [];
+  const [data, setData] = useState<any>(null);
+  const [options, setOptions] = useState<Record<string, any[]>>({});
+  const [error, setError] = useState("");
+  const [revision, reload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const fields = forms[page] || [];
+  useEffect(() => {
+    let live = true;
+    setData(null);
+    setError("");
+    const requests = fields.filter((f) => f.endsWith("Id"));
+    Promise.all([
+      api.get("/" + page, {
+        params:
+          page === "patients" ? { skip: offset, take: 25, search } : undefined,
+      }),
+      ...requests.map((f) =>
+        api.get("/" + f.replace("Id", "s"), { params: { take: 100 } }),
+      ),
+    ])
+      .then(([res, ...refs]) => {
+        if (live) {
+          setData(res.data);
+          setOptions(
+            Object.fromEntries(requests.map((f, i) => [f, refs[i].data])),
+          );
         }
-
-        fetchStats()
-    }, [])
-
-    if (stats.loading) {
-        return (
-            <Container centerContent py={20}>
-                <Spinner size="xl" color="brand.500" />
-            </Container>
-        )
+      })
+      .catch(() => {
+        if (live)
+          setError(
+            "Unable to load this view. Check your session and permissions.",
+          );
+      });
+    return () => {
+      live = false;
+    };
+  }, [page, revision, offset, search]);
+  async function save(form: HTMLFormElement, url: string, patch = false) {
+    setBusy(true);
+    setError("");
+    const body: any = Object.fromEntries(new FormData(form));
+    for (const k in body)
+      if (types[k] === "number" || k === "quantity") body[k] = Number(body[k]);
+    if (body.date) body.date = new Date(body.date).toISOString();
+    if (page === "billing" && !patch) {
+      body.items = [{ description: body.description, amount: body.amount }];
+      delete body.amount;
+      delete body.description;
     }
-
-    return (
-        <Container maxW="container.xl" py={8}>
-            <VStack spacing={8} align="stretch">
-                <Box>
-                    <Heading size="lg" mb={2}>System Dashboard</Heading>
-                    <Text color="gray.600" _dark={{ color: 'gray.400' }}>
-                        Overview of hospital operations and system status
-                    </Text>
-                </Box>
-
-                <SimpleGrid columns={{ base: 1, md: 2, lg: 4 }} spacing={6}>
-                    <StatCard
-                        label="Total Patients"
-                        number={stats.patients}
-                        icon={MdPeople}
-                        color="blue.500"
-                    />
-                    <StatCard
-                        label="Pending Appointments"
-                        number={stats.appointments}
-                        icon={MdEvent}
-                        color="orange.500"
-                    />
-                    <StatCard
-                        label="Medical Records"
-                        number={0} // Placeholder for now
-                        icon={MdDescription}
-                        color="green.500"
-                    />
-                    <StatCard
-                        label="Total Billing"
-                        number={stats.bills}
-                        icon={MdAttachMoney}
-                        color="purple.500"
-                    />
-                </SimpleGrid>
-
-                <Box
-                    p={6}
-                    bg="white"
-                    _dark={{ bg: 'gray.800' }}
-                    borderRadius="lg"
-                    boxShadow="sm"
-                >
-                    <Heading size="md" mb={4}>Recent Activity</Heading>
-                    <Text color="gray.500">Live activity feed coming soon...</Text>
-                </Box>
-            </VStack>
-        </Container>
-    )
-}
-
-interface StatCardProps {
-    label: string
-    number: number
-    icon: any
-    color: string
-}
-
-const StatCard = ({ label, number, icon, color }: StatCardProps) => (
-    <Box
-        p={5}
-        bg="white"
-        _dark={{ bg: 'gray.800' }}
-        borderRadius="lg"
-        boxShadow="md"
-        borderLeft="4px solid"
-        borderLeftColor={color}
-    >
-        <HStack spacing={4}>
-            <Box p={3} bg={`${color}10`} borderRadius="full">
-                <Icon as={icon} w={6} h={6} color={color} />
+    try {
+      await api.request({ url, method: patch ? "PATCH" : "POST", data: body });
+      form.reset();
+      reload((x) => x + 1);
+    } catch {
+      setError("Unable to save. Check the values and refresh before retrying.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rows = Array.isArray(data) ? data : [];
+  const cols = Object.keys(rows[0] || {}).filter(
+    (k) =>
+      ![
+        "id",
+        "updatedAt",
+        "items",
+        "attachments",
+        "patientId",
+        "doctorId",
+        "userId",
+      ].includes(k),
+  );
+  const action =
+    page === "appointments"
+      ? "status"
+      : page === "billing"
+        ? "payment"
+        : page === "inventory"
+          ? "stock"
+          : "";
+  return (
+    <Stack spacing={6} py={6}>
+      <Stack direction="row" wrap="wrap">
+        {pages.map((p) => (
+          <Button
+            key={p}
+            as={Link}
+            to={"/" + p}
+            textTransform="capitalize"
+            colorScheme={page === p ? "teal" : "gray"}
+          >
+            {label(p)}
+          </Button>
+        ))}
+      </Stack>
+      <Heading textTransform="capitalize">{label(page)}</Heading>
+      {error && (
+        <Text role="alert" color="red.600">
+          {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>
+        </Text>
+      )}
+      {!data && !error && <Text>Loading…</Text>}
+      {data && page === "dashboard" && (
+        <SimpleGrid minChildWidth="200px" spacing={4}>
+          {Object.entries(data).map(([k, v]) => (
+            <Box key={k} borderWidth="1px" rounded="lg" p={5}>
+              <Text>{k}</Text>
+              <Heading>{Number(v).toLocaleString()}</Heading>
             </Box>
-            <Stat>
-                <StatLabel color="gray.500" fontWeight="medium">{label}</StatLabel>
-                <StatNumber fontSize="2xl">{number}</StatNumber>
-            </Stat>
-        </HStack>
-    </Box>
-)
-
-export default Dashboard
+          ))}
+        </SimpleGrid>
+      )}
+      {data &&
+        fields.length > 0 &&
+        (admin ||
+          (page !== "doctors" &&
+            (page !== "patients" || role === "RECEPTIONIST"))) && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              save(
+                e.currentTarget,
+                page === "users" ? "/auth/register" : "/" + page,
+              );
+            }}
+          >
+            <SimpleGrid minChildWidth="175px" spacing={3} alignItems="end">
+              {fields.map((f) => (
+                <label key={f} style={{ textTransform: "capitalize" }}>
+                  {label(f)}
+                  {options[f] ? (
+                    <Select required name={f} placeholder="Choose">
+                      {options[f].map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.name || o.user?.name}{" "}
+                          {o.contact || o.specialization || o.email}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : f === "role" ? (
+                    <Select name={f}>
+                      {["DOCTOR", "RECEPTIONIST", "PHARMACIST", "ADMIN"].map(
+                        (r) => (
+                          <option key={r}>{r}</option>
+                        ),
+                      )}
+                    </Select>
+                  ) : (
+                    <Input
+                      required
+                      name={f}
+                      type={types[f] || "text"}
+                      step={f === "amount" ? ".01" : undefined}
+                    />
+                  )}
+                </label>
+              ))}
+              <Button type="submit" colorScheme="teal" isDisabled={busy}>
+                Create
+              </Button>
+            </SimpleGrid>
+          </form>
+        )}
+      {page === "patients" && (
+        <Input
+          placeholder="Search name or contact"
+          value={search}
+          onChange={(e) => {
+            setOffset(0);
+            setSearch(e.target.value);
+          }}
+        />
+      )}
+      {Array.isArray(data) && (
+        <TableContainer>
+          <Table>
+            <Thead>
+              <Tr>
+                {cols.map((k) => (
+                  <Th key={k}>{label(k)}</Th>
+                ))}
+                {action && <Th>Update</Th>}
+              </Tr>
+            </Thead>
+            <Tbody>
+              {rows.map((r) => (
+                <Tr key={r.id}>
+                  {cols.map((k) => (
+                    <Td key={k}>
+                      {r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
+                    </Td>
+                  ))}
+                  {action && (
+                    <Td>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          save(
+                            e.currentTarget,
+                            "/" + page + "/" + r.id + "/" + action,
+                            true,
+                          );
+                        }}
+                      >
+                        {action === "status" ? (
+                          <Select name="status" defaultValue={r.status}>
+                            {[
+                              "BOOKED",
+                              "COMPLETED",
+                              "NO_SHOW",
+                              "CANCELLED",
+                            ].map((s) => (
+                              <option key={s}>{s}</option>
+                            ))}
+                          </Select>
+                        ) : (
+                          <Input
+                            required
+                            type="number"
+                            step={action === "payment" ? ".01" : "1"}
+                            placeholder={
+                              action === "payment" ? "Payment" : "Stock change"
+                            }
+                            name={action === "payment" ? "amount" : "quantity"}
+                          />
+                        )}
+                        <Button type="submit" isDisabled={busy}>
+                          Save
+                        </Button>
+                      </form>
+                    </Td>
+                  )}
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
+          {!rows.length && "No entries"}
+        </TableContainer>
+      )}
+      {page === "patients" && (
+        <Stack direction="row">
+          <Button isDisabled={!offset} onClick={() => setOffset(offset - 25)}>
+            Previous
+          </Button>
+          <Button
+            isDisabled={rows.length < 25}
+            onClick={() => setOffset(offset + 25)}
+          >
+            Next
+          </Button>
+        </Stack>
+      )}
+    </Stack>
+  );
+}

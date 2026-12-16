@@ -14,9 +14,9 @@ export class MedicalRecordsService {
         return this.prisma.medicalRecord.create({
             data,
             include: {
-                patient: true,
+                patient: {select:{id:true,name:true}},
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
             },
         });
@@ -25,9 +25,9 @@ export class MedicalRecordsService {
     async findAll() {
         return this.prisma.medicalRecord.findMany({
             include: {
-                patient: true,
+                patient: {select:{id:true,name:true}},
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
                 attachments: true,
             },
@@ -39,7 +39,7 @@ export class MedicalRecordsService {
             where: { patientId },
             include: {
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
                 attachments: true,
             },
@@ -51,9 +51,9 @@ export class MedicalRecordsService {
         const record = await this.prisma.medicalRecord.findUnique({
             where: { id },
             include: {
-                patient: true,
+                patient: {select:{id:true,name:true}},
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
                 attachments: true,
             },

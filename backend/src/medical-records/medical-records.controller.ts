@@ -1,3 +1,4 @@
+import * as D from '../inputs'
 import {
     Controller,
     Get,
@@ -17,12 +18,7 @@ export class MedicalRecordsController {
     @Post()
     create(
         @Body()
-        createRecordDto: {
-            patientId: string;
-            doctorId: string;
-            diagnosis: string;
-            prescription: string;
-        },
+        createRecordDto: D.CreateMedicalRecords,
     ) {
         return this.recordsService.create(createRecordDto);
     }
@@ -45,7 +41,7 @@ export class MedicalRecordsController {
     @Put(':id')
     update(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body() updateRecordDto: { diagnosis?: string; prescription?: string },
+        @Body() updateRecordDto: D.UpdateMedicalRecords,
     ) {
         return this.recordsService.update(id, updateRecordDto);
     }

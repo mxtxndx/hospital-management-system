@@ -1,3 +1,4 @@
+import * as D from '../inputs'
 import {
     Controller,
     Get,
@@ -15,7 +16,7 @@ export class DoctorsController {
     constructor(private readonly doctorsService: DoctorsService) { }
 
     @Post()
-    create(@Body() createDoctorDto: { userId: string; specialization: string }) {
+    create(@Body() createDoctorDto: D.CreateDoctors) {
         return this.doctorsService.create(createDoctorDto);
     }
 
@@ -32,7 +33,7 @@ export class DoctorsController {
     @Put(':id')
     update(
         @Param('id') id: string,
-        @Body() updateDoctorDto: { specialization?: string },
+        @Body() updateDoctorDto: D.UpdateDoctors,
     ) {
         return this.doctorsService.update(id, updateDoctorDto);
     }

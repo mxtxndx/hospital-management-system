@@ -1,18 +1,18 @@
 import { Controller, Post, Body } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
-interface RegisterDto {
-  email: string;
-  password: string;
-  name: string;
-  role: string;
+import { IsEmail, IsEnum, Length } from 'class-validator'
+import { UserRole } from '@prisma/client'
+class LoginDto {
+ @IsEmail() email!:string
+ @Length(1,72) password!:string
 }
-
-interface LoginDto {
-  email: string;
-  password: string;
+class RegisterDto {
+ @IsEmail() email!:string
+ @Length(12,72) password!:string
+ @Length(1,120) name!:string
+ @IsEnum(UserRole) role!:UserRole
 }
-
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
@@ -25,7 +25,7 @@ export class AuthController {
       body.name,
       body.role,
     );
-    return this.authService.login(user);
+    return {id:user.id,name:user.name,role:user.role};
   }
 
   @Post('login')

@@ -1,3 +1,4 @@
+import * as D from '../inputs'
 import {
     Controller,
     Get,
@@ -18,11 +19,7 @@ export class InventoryController {
     @Post()
     create(
         @Body()
-        createItemDto: {
-            name: string;
-            stock: number;
-            lowStockAlert?: number;
-        },
+        createItemDto: D.CreateInventory,
     ) {
         return this.inventoryService.create(createItemDto);
     }
@@ -46,11 +43,7 @@ export class InventoryController {
     update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body()
-        updateItemDto: {
-            name?: string;
-            stock?: number;
-            lowStockAlert?: number;
-        },
+        updateItemDto: D.UpdateInventory,
     ) {
         return this.inventoryService.update(id, updateItemDto);
     }
@@ -58,9 +51,9 @@ export class InventoryController {
     @Patch(':id/stock')
     updateStock(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body('quantity') quantity: number,
+        @Body() body: D.Quantity,
     ) {
-        return this.inventoryService.updateStock(id, quantity);
+        return this.inventoryService.updateStock(id, body.quantity);
     }
 
     @Delete(':id')

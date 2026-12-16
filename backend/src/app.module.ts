@@ -1,3 +1,5 @@
+import { APP_GUARD } from '@nestjs/core'
+import { Access, Summary } from './access'
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
@@ -28,7 +30,7 @@ import { AuditModule } from './audit/audit.module';
     InventoryModule,
     AuditModule,
   ],
-  controllers: [],
-  providers: [],
+  controllers: [Summary],
+  providers: [{provide:APP_GUARD,useClass:Access}],
 })
 export class AppModule {}

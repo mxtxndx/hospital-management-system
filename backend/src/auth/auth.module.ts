@@ -6,19 +6,14 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
 
-const jwtSecret = process.env.JWT_SECRET;
-
-if (!jwtSecret) {
-  throw new Error('JWT_SECRET environment variable is required');
-}
-
 @Module({
   imports: [
     PassportModule,
-    JwtModule.register({
-      secret: jwtSecret,
-      signOptions: { expiresIn: '24h' },
-    }),
+    JwtModule.registerAsync({useFactory:()=>{
+      const secret=process.env.JWT_SECRET
+      if(!secret) throw Error('JWT_SECRET required')
+      return {secret,signOptions:{expiresIn:3600}}
+    }}),
     UsersModule,
   ],
   controllers: [AuthController],

@@ -1,5 +1,6 @@
+import * as D from '../inputs'
 import {
-    Controller,
+    Controller, Req,
     Get,
     Post,
     Body,
@@ -16,10 +17,7 @@ export class BillingController {
     @Post()
     create(
         @Body()
-        createBillDto: {
-            patientId: string;
-            items: { description: string; amount: number; itemId?: string }[];
-        },
+        createBillDto: D.CreateBilling,
     ) {
         return this.billingService.create(createBillDto);
     }
@@ -42,9 +40,9 @@ export class BillingController {
     @Patch(':id/payment')
     recordPayment(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body('amount') amount: number,
+        @Req() req:any, @Body() body: D.Payment,
     ) {
-        return this.billingService.recordPayment(id, amount);
+        return this.billingService.recordPayment(id, body.amount, req.user.id);
     }
 
     @Patch(':id/cancel')
@@ -52,3 +50,4 @@ export class BillingController {
         return this.billingService.cancelBill(id);
     }
 }
+

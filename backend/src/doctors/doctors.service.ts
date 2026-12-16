@@ -8,7 +8,7 @@ export class DoctorsService {
     async create(data: { userId: string; specialization: string }) {
         return this.prisma.doctor.create({
             data,
-            include: { user: true },
+            include: { user: {select:{id:true,name:true}} },
         });
     }
 
@@ -39,8 +39,7 @@ export class DoctorsService {
                         role: true,
                     },
                 },
-                appointments: true,
-                records: true,
+
             },
         });
 
@@ -55,7 +54,7 @@ export class DoctorsService {
         return this.prisma.doctor.update({
             where: { id },
             data,
-            include: { user: true },
+            include: { user: {select:{id:true,name:true}} },
         });
     }
 

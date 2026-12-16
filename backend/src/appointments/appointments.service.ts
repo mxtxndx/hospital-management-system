@@ -37,9 +37,9 @@ export class AppointmentsService {
                 status: AppointmentStatus.BOOKED,
             },
             include: {
-                patient: true,
+                patient: {select:{id:true,name:true}},
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
             },
         });
@@ -48,9 +48,9 @@ export class AppointmentsService {
     async findAll() {
         return this.prisma.appointment.findMany({
             include: {
-                patient: true,
+                patient: {select:{id:true,name:true}},
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
             },
         });
@@ -60,9 +60,9 @@ export class AppointmentsService {
         const appointment = await this.prisma.appointment.findUnique({
             where: { id },
             include: {
-                patient: true,
+                patient: {select:{id:true,name:true}},
                 doctor: {
-                    include: { user: true },
+                    include: { user: {select:{id:true,name:true}} },
                 },
             },
         });
