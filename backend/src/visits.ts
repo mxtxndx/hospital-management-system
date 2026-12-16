@@ -36,10 +36,12 @@ export const steps = {
   DISCHARGE: ["INPATIENT", "CONSULTED"],
   LAB_ORDER: ["CONSULTED", "LAB_PENDING"],
   LAB_RESULT: ["LAB_PENDING", "LAB_VERIFY"],
+  LAB_RETURN: ["LAB_VERIFY", "LAB_PENDING"],
   LAB_VERIFY: ["LAB_VERIFY", "LAB_REVIEW"],
   LAB_REVIEW: ["LAB_REVIEW", "CONSULTED"],
   IMAGING_ORDER: ["CONSULTED", "IMAGING_PENDING"],
   IMAGING_REPORT: ["IMAGING_PENDING", "IMAGING_VERIFY"],
+  IMAGING_RETURN: ["IMAGING_VERIFY", "IMAGING_PENDING"],
   IMAGING_VERIFY: ["IMAGING_VERIFY", "IMAGING_REVIEW"],
   IMAGING_REVIEW: ["IMAGING_REVIEW", "CONSULTED"],
   TRIAGE: ["WAITING", "TRIAGED"],
@@ -225,19 +227,26 @@ export class VisitsController {
       throw new ForbiddenException();
     if (
       req.user.role === "LAB" &&
-      !["LAB_RESULT", "LAB_VERIFY"].includes(data.kind)
+      !["LAB_RESULT", "LAB_VERIFY", "LAB_RETURN"].includes(data.kind)
     )
       throw new ForbiddenException();
     if (
       req.user.role === "RADIOLOGY" &&
-      !["IMAGING_REPORT", "IMAGING_VERIFY"].includes(data.kind)
+      !["IMAGING_REPORT", "IMAGING_VERIFY", "IMAGING_RETURN"].includes(
+        data.kind,
+      )
     )
       throw new ForbiddenException();
     if (
       req.user.role === "DOCTOR" &&
-      ["LAB_RESULT", "LAB_VERIFY", "IMAGING_REPORT", "IMAGING_VERIFY"].includes(
-        data.kind,
-      )
+      [
+        "LAB_RESULT",
+        "LAB_VERIFY",
+        "LAB_RETURN",
+        "IMAGING_REPORT",
+        "IMAGING_VERIFY",
+        "IMAGING_RETURN",
+      ].includes(data.kind)
     )
       throw new ForbiddenException();
     const { bed, observations, ...rest } = data;
@@ -267,11 +276,17 @@ export class VisitsController {
         : undefined;
     const [from, to] = steps[data.kind];
     return this.db.$transaction(async (tx) => {
-      if (data.kind.endsWith("_VERIFY")) {
+      if (data.kind.endsWith("_VERIFY") || data.kind.endsWith("_RETURN")) {
+        if (!data.note.trim())
+          throw new ConflictException(
+            "Enter a verification note or return reason",
+          );
         const previous = await tx.visitEvent.findFirst({
           where: {
             visitId: id,
-            kind: data.kind === "LAB_VERIFY" ? "LAB_RESULT" : "IMAGING_REPORT",
+            kind: data.kind.startsWith("LAB_")
+              ? "LAB_RESULT"
+              : "IMAGING_REPORT",
           },
           orderBy: { createdAt: "desc" },
         });

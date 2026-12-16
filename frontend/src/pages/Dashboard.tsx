@@ -710,10 +710,12 @@ function View() {
                       LAB_ORDER: "CONSULTED",
                       LAB_RESULT: "LAB_PENDING",
                       LAB_VERIFY: "LAB_VERIFY",
+                      LAB_RETURN: "LAB_VERIFY",
                       LAB_REVIEW: "LAB_REVIEW",
                       IMAGING_ORDER: "CONSULTED",
                       IMAGING_REPORT: "IMAGING_PENDING",
                       IMAGING_VERIFY: "IMAGING_VERIFY",
+                      IMAGING_RETURN: "IMAGING_VERIFY",
                       IMAGING_REVIEW: "IMAGING_REVIEW",
                       TRIAGE: "WAITING",
                       CONSULT: "TRIAGED",
@@ -726,7 +728,11 @@ function View() {
                             ["TRIAGE", "WARD_ROUND"].includes(kind)),
                       )
                       .map(([kind]) => (
-                        <option key={kind}>{kind}</option>
+                        <option key={kind} value={kind}>
+                          {kind.endsWith("_RETURN")
+                            ? "Return for correction"
+                            : kind}
+                        </option>
                       ))}
                   </Select>
                   {["CONSULTED", "INPATIENT"].includes(v.status) && (

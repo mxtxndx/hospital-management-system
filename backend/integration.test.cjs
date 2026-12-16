@@ -162,7 +162,25 @@ test("clinical access and revocation", async (t) => {
         note: "Verified",
       };
       await assert.rejects(svc.event(lab, visit.id, verification));
-      await svc.event(await technician(), visit.id, verification);
+      const reviewer = await technician();
+      const correction = {
+        kind: imaging ? "IMAGING_RETURN" : "LAB_RETURN",
+        note: "Check source",
+      };
+      await assert.rejects(svc.event(lab, visit.id, correction));
+      await svc.event(reviewer, visit.id, correction);
+      await assert.rejects(svc.event(reviewer, visit.id, verification));
+      await svc.event(lab, visit.id, {
+        kind,
+        note: "Corrected",
+        ...(imaging ? { studyUid: "2.25.124" } : {}),
+      });
+      await assert.rejects(svc.event(lab, visit.id, verification));
+      await svc.event(reviewer, visit.id, verification);
+      assert.equal(
+        await db.visitEvent.count({ where: { visitId: visit.id, kind } }),
+        2,
+      );
     } else if (kind === "ADMIT") {
       const service = app.get(require("./dist/visits").VisitsController);
       const change = (serviceable, role = "ADMIN") =>
