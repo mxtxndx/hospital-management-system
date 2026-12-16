@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
 type Doctor = { id: string; user: { name: string } };
@@ -32,6 +32,62 @@ export default function Calendar({
     date: string;
     duration: number;
   }>();
+  type Pending = {
+    requestId: string;
+    patientId: string;
+    doctorId: string;
+    date: string;
+    duration: number;
+  };
+  const [queued, queue] = useState<Pending>();
+  const previous = useRef<Pending>();
+  function booking(form: HTMLFormElement) {
+    const fields = new FormData(form);
+    const data = {
+      patientId: String(fields.get("patient")),
+      doctorId: String(fields.get("doctor")),
+      date: new Date(String(fields.get("date"))).toISOString(),
+      duration: Number(fields.get("duration")),
+    };
+    const old = previous.current;
+    if (
+      old &&
+      old.patientId === data.patientId &&
+      old.doctorId === data.doctorId &&
+      old.duration === data.duration &&
+      old.date === data.date
+    )
+      return old;
+    return (previous.current = {
+      ...data,
+      requestId:
+        typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : Array.from(
+              crypto.getRandomValues(new Uint8Array(16)),
+              (b, i) =>
+                ([4, 6, 8, 10].includes(i) ? "-" : "") +
+                (i === 6 ? (b & 15) | 64 : i === 8 ? (b & 63) | 128 : b)
+                  .toString(16)
+                  .padStart(2, "0"),
+            ).join(""),
+    });
+  }
+  const submitted = useRef<string>();
+  function submitQueued() {
+    if (!queued || !online || !ready || busy || !navigator.onLine) return;
+    if (submitted.current === queued.requestId) return;
+    submitted.current = queued.requestId;
+    queue(undefined);
+    if (
+      Date.parse(queued.date) <= Date.now() ||
+      !doctors.some((d) => d.id === queued.doctorId)
+    ) {
+      fail("Queued booking needs a new time or clinician. Review the form.");
+      return;
+    }
+    save("/appointments", queued, new Date(queued.date));
+  }
   const [day, select] = useState(new Date());
   const [slots, setSlots] = useState<Slot[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -237,6 +293,7 @@ export default function Calendar({
         method: url === "/appointments" ? "POST" : "PATCH",
         data: body,
       });
+      if (url === "/appointments") previous.current = undefined;
       if (url === "/appointments" && draft) discard();
       if (date) select(date);
       edit(undefined);
@@ -252,6 +309,7 @@ export default function Calendar({
       lock(false);
     }
   }
+  useEffect(submitQueued, [queued, online, ready, busy]);
   const agenda = (
     <section className="agenda">
       <div className="bar">
@@ -268,7 +326,7 @@ export default function Calendar({
           canBook && (
             <button
               className="primary"
-              disabled={busy}
+              disabled={busy || !!queued}
               onClick={() => {
                 restore(undefined);
                 edit(null);
@@ -297,8 +355,8 @@ export default function Calendar({
         )}
       {!online && (
         <p role="status">
-          Offline. Schedule may be outdated. Unsaved changes stay only in this
-          open form. Review before saving after reconnecting.
+          Offline. The schedule may be outdated. Keep this tab open or save an
+          encrypted draft.
         </p>
       )}
       {online && !ready && error && (
@@ -318,7 +376,7 @@ export default function Calendar({
             submitting.
           </p>
           <button
-            disabled={busy || !online || !ready}
+            disabled={busy || !!queued || !online || !ready}
             onClick={() => protect()}
           >
             Restore draft
@@ -339,6 +397,7 @@ export default function Calendar({
           key={editing?.id || "new"}
           onSubmit={(e) => {
             e.preventDefault();
+            if (queued) return;
             const values = new FormData(e.currentTarget);
             const date = new Date(String(values.get("date")));
             if (editing)
@@ -351,118 +410,138 @@ export default function Calendar({
                 },
                 date,
               );
-            else
-              save(
-                "/appointments",
-                {
-                  patientId: values.get("patient"),
-                  doctorId: values.get("doctor"),
-                  duration: Number(values.get("duration")),
-                  date: date.toISOString(),
-                },
-                date,
-              );
+            else save("/appointments", booking(e.currentTarget), date);
           }}
         >
-          {editing ? (
-            <b>Reschedule {editing.patient.name}</b>
-          ) : (
-            <>
-              <label>
-                Find patient
-                <input
-                  disabled={!online}
-                  value={search}
-                  onChange={(e) => query(e.target.value)}
-                  placeholder="Name or phone"
-                />
-              </label>
-              <label>
-                Patient
-                <select
-                  name="patient"
-                  required
-                  defaultValue={draft?.patient.id || ""}
-                >
-                  <option value="">Select patient</option>
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {p.contact}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Clinician
-                <select
-                  required
-                  name="doctor"
-                  defaultValue={draft?.doctor ?? doctor}
-                >
-                  <option value="">Select doctor</option>
-                  {doctors.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.user.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-          <label>
-            Duration (minutes)
-            <input
-              type="number"
-              required
-              min={1}
-              max={1440}
-              name="duration"
-              defaultValue={editing?.duration ?? draft?.duration ?? 30}
-            />
-          </label>
-          <label>
-            Start time
-            <input
-              required
-              name="date"
-              type="datetime-local"
-              defaultValue={
-                (!editing && draft?.date) ||
-                key(day) +
-                  "T" +
-                  (editing ? time(new Date(editing.date)) : "09:00")
-              }
-            />
-          </label>
-          <button className="primary" disabled={busy || !online || !ready}>
-            Save appointment
-          </button>{" "}
-          {!editing && (
+          <fieldset disabled={!!queued} style={{ display: "contents" }}>
+            {editing ? (
+              <b>Reschedule {editing.patient.name}</b>
+            ) : (
+              <>
+                <label>
+                  Find patient
+                  <input
+                    disabled={!online}
+                    value={search}
+                    onChange={(e) => query(e.target.value)}
+                    placeholder="Name or phone"
+                  />
+                </label>
+                <label>
+                  Patient
+                  <select
+                    name="patient"
+                    required
+                    defaultValue={draft?.patient.id || ""}
+                  >
+                    <option value="">Select patient</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.contact}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Clinician
+                  <select
+                    required
+                    name="doctor"
+                    defaultValue={draft?.doctor ?? doctor}
+                  >
+                    <option value="">Select doctor</option>
+                    {doctors.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.user.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <label>
+              Duration (minutes)
+              <input
+                type="number"
+                required
+                min={1}
+                max={1440}
+                name="duration"
+                defaultValue={editing?.duration ?? draft?.duration ?? 30}
+              />
+            </label>
+            <label>
+              Start time
+              <input
+                required
+                name="date"
+                type="datetime-local"
+                defaultValue={
+                  (!editing && draft?.date) ||
+                  key(day) +
+                    "T" +
+                    (editing ? time(new Date(editing.date)) : "09:00")
+                }
+              />
+            </label>
+            <button className="primary" disabled={busy || !online || !ready}>
+              Save appointment
+            </button>{" "}
+            {!editing && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={(e) => {
+                  const form = e.currentTarget.form!;
+                  if (
+                    form.reportValidity() &&
+                    (!saved ||
+                      confirm("Replace the saved draft on this device?"))
+                  )
+                    protect(form);
+                }}
+              >
+                Keep encrypted draft
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
-              onClick={(e) => {
-                const form = e.currentTarget.form!;
-                if (
-                  form.reportValidity() &&
-                  (!saved || confirm("Replace the saved draft on this device?"))
-                )
-                  protect(form);
+              onClick={() => {
+                restore(undefined);
+                edit(undefined);
               }}
             >
-              Keep encrypted draft
+              Dismiss
             </button>
+            {!editing && !online && typeof crypto.randomUUID === "function" && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  const form = e.currentTarget.form!;
+                  if (
+                    form.reportValidity() &&
+                    confirm(
+                      "Submit this booking once automatically when the connection returns? Keep this tab open.",
+                    )
+                  ) {
+                    submitted.current = undefined;
+                    queue(booking(form));
+                  }
+                }}
+              >
+                Submit on reconnect
+              </button>
+            )}
+          </fieldset>
+          {queued && (
+            <div role="status">
+              Queued in this tab. Leaving cancels automatic submission.
+              <button type="button" onClick={() => queue(undefined)}>
+                Cancel queued submission
+              </button>
+            </div>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              restore(undefined);
-              edit(undefined);
-            }}
-          >
-            Dismiss
-          </button>
         </form>
       )}
       {ready && !today.length && !error && <p>No appointments for this day.</p>}
@@ -494,7 +573,11 @@ export default function Calendar({
                   <option key={v}>{v}</option>
                 ))}
               </select>
-              {canBook && <button onClick={() => edit(s)}>Reschedule</button>}
+              {canBook && (
+                <button disabled={busy || !!queued} onClick={() => edit(s)}>
+                  Reschedule
+                </button>
+              )}
             </div>
           ) : (
             <small>{s.status}</small>

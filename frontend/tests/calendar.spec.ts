@@ -57,8 +57,18 @@ for (const width of [1366, 390])
     await expect(page.locator("[name=patient]")).toHaveValue("p");
     await expect(page.locator("[name=doctor]")).toHaveValue("d");
     expect(slots).toHaveLength(0);
-    await save.click();
+    if (width === 390) {
+      await page.context().setOffline(true);
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByText("Submit on reconnect").click();
+      await page.getByText("Cancel queued submission").click();
+      expect(slots).toHaveLength(0);
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByText("Submit on reconnect").click();
+      await page.context().setOffline(false);
+    } else await save.click();
     await expect(page.locator("time")).toContainText("09:00");
+    expect(slots).toHaveLength(1);
     await page.getByText("Reschedule", { exact: true }).click();
     await page.locator("[name=date]").fill("2030-04-02T12:30");
     await page.getByText("Save appointment").click();
