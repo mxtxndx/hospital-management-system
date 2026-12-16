@@ -199,6 +199,7 @@ test("clinical access and revocation", async (t) => {
   await oneWinner(()=>billing.reverse(receipt.id,'Synthetic correction',doc.userId))
   assert.equal((await billing.findOne(bill.id)).paidAmount.toString(),'0')
   assert.equal(await db.payment.count({where:{billId:bill.id}}),2)
+  assert.ok((await summary.cashbook()).some(row=>row.entries===2&&Number(row.net)===0))
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

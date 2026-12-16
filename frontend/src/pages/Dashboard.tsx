@@ -181,9 +181,22 @@ function View() {
     <Stack spacing={6} py={6}>
 
       <Heading textTransform="capitalize">{page==="dashboard"?"Hospital overview":label(page.split("/").pop()!)}</Heading>
-      {["dashboard/operations","dashboard/receipts","dashboard/medicines"].includes(page) && (
+      {["dashboard/cashbook","dashboard/operations","dashboard/receipts","dashboard/medicines"].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
       )}
+      {page==='dashboard/cashbook'&&<Text>Net collections by UTC day, cashier and payment method. Reversals are recorded on their posting day.</Text>}
+      {["dashboard/cashbook","dashboard/operations","dashboard/forecast"].includes(page)&&rows.length>0&&<Button onClick={()=>{
+        const escapeCell=(v:unknown)=>{
+          const text=String(v??'')
+          return '"'+(/^[\s]*[=+@-]/.test(text)&&!/^[-]?[0-9.]+$/.test(text)?"'":"")+text.split('"').join('""')+'"'
+        }
+        const csv=[cols,...rows.map(row=>cols.map(k=>row[k]))].map(row=>row.map(escapeCell).join(',')).join('\r\n')
+        const anchor=document.createElement('a')
+        anchor.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+        anchor.download=page.split('/').pop()+'.csv'
+        anchor.click()
+        setTimeout(()=>URL.revokeObjectURL(anchor.href),1000)
+      }}>Export CSV</Button>}
       {page === "dashboard/forecast" && (
         <Text>
           Daily visits based on the previous four matching weekdays in UTC.

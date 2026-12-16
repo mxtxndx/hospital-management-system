@@ -288,6 +288,14 @@ export class Summary {
       })),
     ];
   }
+  @Get('cashbook') async cashbook(){
+    return this.db.$queryRaw<Array<{day:string,cashier:string,method:string,entries:number,net:string}>>`
+      SELECT to_char(p."createdAt",'YYYY-MM-DD') AS day, u.name AS cashier,
+      p.method, count(*)::int AS entries, sum(p.amount)::text AS net
+      FROM "Payment" p JOIN "User" u ON u.id=p."cashierId"
+      GROUP BY 1,2,3,u.id ORDER BY 1 DESC,2,3
+    `
+  }
   @Get("forecast") async forecast() {
     const end = new Date();
     end.setUTCHours(0, 0, 0, 0);
