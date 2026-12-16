@@ -22,6 +22,7 @@ import api from "../services/api";
 const forms: Record<string, string[]> = {
   "billing/receipts":[],
   "dashboard/operations":[],
+  "dashboard/links":["patientId","userId"],
   visits:["patientId","doctorId"],
   patients: ["name", "age", "gender", "contact"],
   doctors: ["userId", "specialization"],
@@ -35,6 +36,7 @@ const forms: Record<string, string[]> = {
 const permission: Record<string, string[]> = {
   DOCTOR: ["visits","patients", "doctors", "appointments", "medical-records"],
   RECEPTIONIST: ["visits","patients", "appointments", "doctors"],
+  PATIENT:["dashboard/portal"],
   PHARMACIST: ["inventory"],
 };
 const label = (key: string) =>
@@ -102,6 +104,7 @@ function View() {
     };
   }, [page, revision, offset, search,patientSearch]);
   async function save(form: HTMLFormElement, url: string, patch = false) {
+    if(page==="dashboard/links"&&!window.confirm("Have you verified this account and patient identity? This grants access to appointments and bills."))return;
     setBusy(true);
     setError("");
     const body: any = Object.fromEntries(new FormData(form));
@@ -198,7 +201,7 @@ function View() {
                   {label(f)}
                   {options[f] ? (
                     <Select required name={f} placeholder="Choose">
-                      {options[f].map((o) => (
+                      {options[f].filter(o=>f!=="userId"||o.role===(page==="dashboard/links"?"PATIENT":"DOCTOR")).map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.name || o.user?.name}{" "}
                           {o.contact || o.specialization || o.email}
@@ -207,7 +210,7 @@ function View() {
                     </Select>
                   ) : f === "role" ? (
                     <Select name={f}>
-                      {["DOCTOR", "RECEPTIONIST", "PHARMACIST", "ADMIN"].map(
+                      {["DOCTOR", "RECEPTIONIST", "PHARMACIST", "ADMIN","PATIENT"].map(
                         (r) => (
                           <option key={r}>{r}</option>
                         ),

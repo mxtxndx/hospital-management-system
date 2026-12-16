@@ -29,6 +29,7 @@ enum BillStatus {
 }
 
 model User {
+ patient Patient?
   sessionVersion Int @default(0)
   id            String   @id @default(uuid())
   name          String
@@ -47,6 +48,8 @@ model User {
 }
 
 model Patient {
+ accountId String? @unique
+ account User? @relation(fields:[accountId],references:[id],onDelete:Restrict)
   visits Visit[]
   id              String   @id @default(uuid())
   name            String

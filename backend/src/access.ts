@@ -1,3 +1,6 @@
+import {Body,ConflictException} from '@nestjs/common'
+import {IsUUID} from 'class-validator'
+class AccountLink { @IsUUID() patientId!:string; @IsUUID() userId!:string }
 import {
   Controller, Post, Param, ParseUUIDPipe,
   Get,
@@ -48,6 +51,7 @@ export class Access extends AuthGuard("jwt") {
             permissions.includes(resource) ||
             permissions.includes(req.method + " " + resource))));
 
+    if(resource==='summary' && method==='portal' && user.role==='PATIENT')allowed=true
     if(resource==='summary' && method==='logout') allowed=true
     if(user.role==='DOCTOR' && ['medical-records','appointments','patients'].includes(resource)){
       const doctorId=user.doctor?.id
@@ -90,6 +94,25 @@ export class Summary {
     ...accounts.map(a=>({category:'Invoices',group:a.status,count:a._count,balance:a.status==='CANCELLED'?null:a._sum?.totalAmount?.minus(a._sum?.paidAmount||0).toFixed(2)})),
     ...stock.map(i=>({category:'Low stock',group:i.name,count:i.stock,balance:null}))
    ]
+  }
+  @Post('links') async link(@Body() data:AccountLink){
+   const account=await this.db.user.findUnique({where:{id:data.userId}})
+   if(account?.role!=='PATIENT')throw new ConflictException('Patient account required')
+   const linked=await this.db.patient.updateMany({where:{id:data.patientId,accountId:null},data:{accountId:data.userId}})
+   if(!linked.count)throw new ConflictException('Patient missing or already linked')
+   return linked
+  }
+  @Get('links') links(){return this.db.patient.findMany({where:{accountId:{not:null}},select:{name:true,accountId:true}})}
+  @Get('portal') async portal(@Req() req:any){
+    const patient=await this.db.patient.findUnique({where:{accountId:req.user.id},select:{
+      appointments:{select:{date:true,status:true,doctor:{select:{user:{select:{name:true}}}}}},
+      bills:{select:{createdAt:true,totalAmount:true,paidAmount:true,status:true}}
+    }})
+    if(!patient)return []
+    return [
+     ...patient.appointments.map(a=>({type:'Appointment',date:a.date,status:a.status,doctor:a.doctor.user.name,total:null,paid:null})),
+     ...patient.bills.map(a=>({type:'Invoice',date:a.createdAt,status:a.status,doctor:null,total:a.totalAmount,paid:a.paidAmount}))
+    ]
   }
   @Get("audit") logs() {
     return this.audit.getLogs(0, 100);
