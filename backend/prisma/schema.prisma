@@ -277,6 +277,10 @@ model VisitEvent {
 }
 
 model Batch {
+ writtenOffAt DateTime?
+ writtenOffBy String?
+ writtenOffUnits Int?
+ writeOffReason String?
   purchaseId   String?       @unique
   purchase     Purchase?     @relation(fields: [purchaseId], references: [id])
   recalledAt   DateTime?

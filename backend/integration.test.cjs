@@ -1028,6 +1028,18 @@ test("clinical access and revocation", async (t) => {
   assert.equal(stopped.status, "Stopped");
   assert.equal(stopped.remaining, 0);
   assert.equal(stopped.stopReason, undefined);
+  const removeLot = (id, quantity) =>
+    pharmacy.writeOff(staff, id, { quantity, reason: "Synthetic disposal" });
+  await assert.rejects(removeLot(activeLot.id, 7));
+  await assert.rejects(removeLot(batch.id, 1));
+  await oneWinner(() => removeLot(batch.id, 3));
+  assert.equal((await inventory.findOne(item.id)).stock, 7);
+  assert.equal(
+    (await db.batch.findUniqueOrThrow({ where: { id: batch.id } }))
+      .writtenOffUnits,
+    3,
+  );
+  assert.equal((await trace()).review, "Synthetic follow up");
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

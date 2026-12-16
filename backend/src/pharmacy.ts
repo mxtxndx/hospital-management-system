@@ -18,6 +18,9 @@ class Recall {
 class Quantity {
   @IsInt() @Min(1) quantity!: number;
 }
+class WriteOff extends Quantity {
+  @Length(3, 300) reason!: string;
+}
 class Receive extends Quantity {
   @IsUUID() itemId!: string;
   @Length(1, 80) lot!: string;
@@ -87,6 +90,49 @@ export class PharmacyController {
     if (!result.count) throw new ConflictException("Check batch recall status");
     return result;
   }
+  @Patch("batches/:id/write-off")
+  async writeOff(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() data: WriteOff,
+  ) {
+    if (!["ADMIN", "PHARMACIST"].includes(req.user.role))
+      throw new ForbiddenException();
+    if (
+      !Number.isInteger(data.quantity) ||
+      data.quantity < 1 ||
+      data.reason.trim().length < 3
+    )
+      throw new ConflictException("Enter the full quantity and reason");
+    return this.db.$transaction(async (tx) => {
+      const now = new Date();
+      const changed = await tx.batch.updateMany({
+        where: {
+          id,
+          quantity: data.quantity,
+          writtenOffAt: null,
+          OR: [{ recalledAt: { not: null } }, { expiry: { lte: now } }],
+        },
+        data: {
+          quantity: 0,
+          writtenOffAt: now,
+          writtenOffBy: req.user.id,
+          writtenOffUnits: data.quantity,
+          writeOffReason: data.reason.trim(),
+        },
+      });
+      if (!changed.count)
+        throw new ConflictException("Review lot status and remaining quantity");
+      const batch = await tx.batch.findUniqueOrThrow({ where: { id } });
+      const stock = await tx.inventoryItem.updateMany({
+        where: { id: batch.itemId, stock: { gte: data.quantity } },
+        data: { stock: { decrement: data.quantity } },
+      });
+      if (!stock.count)
+        throw new ConflictException("Reconcile physical stock first");
+      return { id, quantity: 0 };
+    });
+  }
   @Get("batches") async batches() {
     const rows = await this.db.batch.findMany({
       include: { item: true, _count: { select: { fills: true } } },
@@ -101,13 +147,18 @@ export class PharmacyController {
       priorFills: r._count.fills,
       recallReason: r.recallReason,
       recalledAt: r.recalledAt,
-      state: r.recalledAt
-        ? "Recalled"
-        : +r.expiry <= Date.now()
-          ? "Expired"
-          : +r.expiry < Date.now() + 2592000000
-            ? "Expires within 30 days"
-            : "Current",
+      writtenOffAt: r.writtenOffAt,
+      writtenOffUnits: r.writtenOffUnits,
+      writeOffReason: r.writeOffReason,
+      state: r.writtenOffAt
+        ? "Written off"
+        : r.recalledAt
+          ? "Recalled"
+          : +r.expiry <= Date.now()
+            ? "Expired"
+            : +r.expiry < Date.now() + 2592000000
+              ? "Expires within 30 days"
+              : "Current",
     }));
   }
   @Post("prescriptions") async prescribe(@Body() data: Order, @Req() req: any) {

@@ -1,0 +1,1 @@
+ALTER TABLE "Batch" ADD COLUMN "writtenOffAt" TIMESTAMP(3), ADD COLUMN "writtenOffBy" TEXT, ADD COLUMN "writtenOffUnits" INTEGER, ADD COLUMN "writeOffReason" TEXT;

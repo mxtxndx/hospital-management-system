@@ -1090,6 +1090,47 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "pharmacy/batches" &&
+                        k === "state" &&
+                        ["Expired", "Recalled"].includes(r.state) &&
+                        r.quantity > 0 && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              const reason = prompt(
+                                "Write-off reason or disposal record reference",
+                              );
+                              if (
+                                !reason ||
+                                !confirm(
+                                  "Record removal of all " +
+                                    r.quantity +
+                                    " remaining units from " +
+                                    r.name +
+                                    "?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                await api.patch(
+                                  "/pharmacy/batches/" + r.id + "/write-off",
+                                  { reason, quantity: r.quantity },
+                                );
+                                reload((n) => n + 1);
+                              } catch {
+                                setError(
+                                  "Check quantity, stock balance and reason.",
+                                );
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            Write off balance
+                          </Button>
+                        )}
                       {page === "pharmacy/prescriptions" &&
                         role === "DOCTOR" &&
                         k === "status" &&
@@ -1209,6 +1250,7 @@ function View() {
                       {page === "pharmacy/batches" &&
                         k === "state" &&
                         r.state !== "Recalled" &&
+                        !r.writtenOffAt &&
                         (admin || role === "PHARMACIST") && (
                           <Button
                             isDisabled={busy}
