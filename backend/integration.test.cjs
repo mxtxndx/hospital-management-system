@@ -411,6 +411,19 @@ test("clinical access and revocation", async (t) => {
   };
   const registered = await patients.create({ ...registration });
   await assert.rejects(patients.create({ ...registration }));
+  const concurrent = { ...registration, name: randomUUID() };
+  await oneWinner(() => patients.create({ ...concurrent }));
+  const second = await patients.create({ ...registration, contact: "8877" });
+  await assert.rejects(
+    patients.update(second.id, { contact: " 1234 " }),
+    /Matching patient/,
+  );
+  assert.equal((await patients.findById(second.id)).contact, "8877");
+  await assert.rejects(
+    patients.create({ ...concurrent, name: "   " }),
+    /Enter name/,
+  );
+  await patients.update(second.id, { contact: "8877" });
   const found = await patients.findAll(
     undefined,
     0,

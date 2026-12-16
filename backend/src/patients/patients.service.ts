@@ -29,23 +29,50 @@ export class PatientsService {
     return data;
   }
   async create(data: any) {
-    this.prepare(data);
-    if (
-      data.birthDate &&
-      (await this.prisma.patient.findFirst({
-        where: {
-          name: { equals: data.name, mode: "insensitive" },
-          birthDate: data.birthDate,
-          contact: data.contact,
-        },
-      }))
-    )
-      throw new ConflictException(
-        "Matching patient found. Search before registering.",
-      );
-    return this.prisma.patient.create({ data });
+    return this.writePatient(data);
   }
-
+  private async writePatient(data: any, id?: string) {
+    const prepared = this.prepare({ ...data });
+    for (const field of ["name", "contact", "gender"]) {
+      if (prepared[field] !== undefined && !prepared[field].trim())
+        throw new BadRequestException("Enter " + field);
+    }
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const existing = id
+            ? await tx.patient.findUniqueOrThrow({ where: { id } })
+            : null;
+          const next = { ...existing, ...prepared };
+          if (
+            next.birthDate &&
+            (await tx.patient.findFirst({
+              where: {
+                ...(id ? { id: { not: id } } : {}),
+                name: { equals: next.name, mode: "insensitive" },
+                birthDate: next.birthDate,
+                contact: next.contact,
+              },
+              select: { id: true },
+            }))
+          )
+            throw new ConflictException(
+              "Matching patient found. Search before registering.",
+            );
+          return id
+            ? tx.patient.update({ where: { id }, data: prepared })
+            : tx.patient.create({ data: prepared });
+        },
+        { isolationLevel: "Serializable" },
+      );
+    } catch (e: any) {
+      if (e.code === "P2034")
+        throw new ConflictException(
+          "Concurrent patient change. Search again before saving.",
+        );
+      throw e;
+    }
+  }
   async findAll(userId: string | undefined, skip = 0, take = 10, search = "") {
     const rows = await this.prisma.patient.findMany({
       where: {
@@ -96,8 +123,7 @@ export class PatientsService {
   }
 
   async update(id: string, data: any) {
-    this.prepare(data);
-    return this.prisma.patient.update({ where: { id }, data });
+    return this.writePatient(data, id);
   }
 
   async delete(id: string) {
