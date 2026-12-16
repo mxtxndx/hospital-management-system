@@ -212,6 +212,7 @@ model Payment {
 }
 
 model Visit {
+ bed String? @unique
  id String @id @default(uuid())
  ticket Int @unique @default(autoincrement())
  patientId String

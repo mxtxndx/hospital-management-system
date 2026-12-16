@@ -13,7 +13,7 @@ test('queue restrictions and transition ordering',async()=>{
  }},
  visitEvent:{create:({data})=>events.push(data)}
  })})
- const act=kind=>visits.event({user:{role:'DOCTOR',id:'d'}},'v',{kind,note:'Test'})
+ const act=kind=>visits.event({user:{role:'DOCTOR',id:'d'}},'v',{kind,note:'Test',bed:'A/1'})
  assert.throws(()=>visits.event({user:{role:'RECEPTIONIST'}},'v',{}))
  await assert.rejects(act('CLOSE'))
  await act('TRIAGE')
@@ -25,7 +25,11 @@ test('queue restrictions and transition ordering',async()=>{
  await act('IMAGING_ORDER')
  await act('IMAGING_REPORT')
  await act('IMAGING_REVIEW')
+ await act('ADMIT')
+ await act('WARD_ROUND')
+ await act('TRANSFER')
+ await act('DISCHARGE')
  await act('CLOSE')
  assert.equal(status,'CLOSED')
- assert.equal(events.length,9)
+ assert.equal(events.length,13)
 })
