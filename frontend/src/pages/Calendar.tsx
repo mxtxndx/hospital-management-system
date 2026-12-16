@@ -32,24 +32,46 @@ export default function Calendar({
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const [revision, reload] = useState(0);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    function disconnect() {
+      setOnline(false);
+      setReady(false);
+    }
+    function reconnect() {
+      setOnline(true);
+      setReady(false);
+      reload((n) => n + 1);
+    }
+    window.addEventListener("offline", disconnect);
+    window.addEventListener("online", reconnect);
+    return () => {
+      window.removeEventListener("offline", disconnect);
+      window.removeEventListener("online", reconnect);
+    };
+  }, []);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
+    if (!online) return;
     Promise.all([api.get("/appointments"), api.get("/doctors")])
       .then(([a, d]) => {
         if (live) {
+          fail((old) =>
+            old.startsWith("Cannot load the schedule") ? "" : old,
+          );
           setSlots(a.data);
           setDoctors(d.data);
           setReady(true);
         }
       })
       .catch(() => {
-        if (live) fail("Cannot load the schedule. Refresh to retry.");
+        if (live) fail("Cannot load the schedule. Retry before saving.");
       });
     return () => {
       live = false;
     };
-  }, [revision]);
+  }, [revision, online]);
   useEffect(() => {
     if (editing !== null) return;
     let live = true;
@@ -83,6 +105,7 @@ export default function Calendar({
     .filter((s) => key(new Date(s.date)) === key(day))
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
   async function save(url: string, body: object, date?: Date) {
+    if (!online || !ready || busy || !navigator.onLine) return;
     lock(true);
     fail("");
     try {
@@ -129,6 +152,22 @@ export default function Calendar({
         {Intl.DateTimeFormat().resolvedOptions().timeZone} ·{" "}
         {ready ? today.length + " appointments" : "Loading"}
       </small>
+      {!online && (
+        <p role="status">
+          Offline. Schedule may be outdated. Unsaved changes stay only in this
+          open form. Review before saving after reconnecting.
+        </p>
+      )}
+      {online && !ready && error && (
+        <button
+          onClick={() => {
+            fail("");
+            reload((n) => n + 1);
+          }}
+        >
+          Retry schedule
+        </button>
+      )}
       {editing !== undefined && !compact && (
         <form
           className="booking"
@@ -166,6 +205,7 @@ export default function Calendar({
               <label>
                 Find patient
                 <input
+                  disabled={!online}
                   value={search}
                   onChange={(e) => query(e.target.value)}
                   placeholder="Name or phone"
@@ -219,7 +259,7 @@ export default function Calendar({
               }
             />
           </label>
-          <button className="primary" disabled={busy}>
+          <button className="primary" disabled={busy || !online || !ready}>
             Save appointment
           </button>{" "}
           <button type="button" onClick={() => edit(undefined)}>
@@ -242,7 +282,7 @@ export default function Calendar({
             <div>
               <select
                 aria-label={"Status for " + s.patient.name}
-                disabled={busy}
+                disabled={busy || !online || !ready}
                 value={s.status}
                 onChange={(e) => {
                   if (confirm("Change appointment to " + e.target.value + "?"))

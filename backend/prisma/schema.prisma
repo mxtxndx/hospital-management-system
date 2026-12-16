@@ -33,22 +33,22 @@ enum BillStatus {
 }
 
 model User {
- consents ConsentEvent[]
- amendments Amendment[]
- closeouts Closeout[]
- payroll Payroll[]
- leaves StaffLeave[]
+  consents       ConsentEvent[]
+  amendments     Amendment[]
+  closeouts      Closeout[]
+  payroll        Payroll[]
+  leaves         StaffLeave[]
   shifts         Shift[]
   patient        Patient?
-  otpCounter     BigInt   @default(0)
-  sessionVersion Int      @default(0)
-  id             String   @id @default(uuid())
+  otpCounter     BigInt         @default(0)
+  sessionVersion Int            @default(0)
+  id             String         @id @default(uuid())
   name           String
-  email          String   @unique
+  email          String         @unique
   role           UserRole
   passwordHash   String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   // Relations
   doctor      Doctor?
@@ -59,22 +59,22 @@ model User {
 }
 
 model Patient {
- smsOptIn Boolean @default(false)
- consentEvents ConsentEvent[]
-  recordNumber     Int       @unique @default(autoincrement())
-  birthDate        DateTime? @db.Date
+  smsOptIn         Boolean        @default(false)
+  consentEvents    ConsentEvent[]
+  recordNumber     Int            @unique @default(autoincrement())
+  birthDate        DateTime?      @db.Date
   emergencyContact String?
-  accountId        String?   @unique
-  account          User?     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  accountId        String?        @unique
+  account          User?          @relation(fields: [accountId], references: [id], onDelete: Restrict)
   visits           Visit[]
-  id               String    @id @default(uuid())
+  id               String         @id @default(uuid())
   name             String
   age              Int
   gender           String
   contact          String
   medicalHistory   String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   // Relations
   appointments Appointment[]
@@ -122,15 +122,15 @@ model Appointment {
 }
 
 model MedicalRecord {
- revision Int @default(0)
- amendments Amendment[]
-  id           String   @id @default(uuid())
+  revision     Int         @default(0)
+  amendments   Amendment[]
+  id           String      @id @default(uuid())
   patientId    String
   doctorId     String
   diagnosis    String
   prescription String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   // Relations
   patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
@@ -229,18 +229,18 @@ model AuditLog {
 }
 
 model Payment {
- closeoutId String?
- closeout Closeout? @relation(fields:[closeoutId],references:[id])
-  method     String   @default("UNSPECIFIED")
-  reference  String?  @unique
-  reversesId String?  @unique
+  closeoutId String?
+  closeout   Closeout? @relation(fields: [closeoutId], references: [id])
+  method     String    @default("UNSPECIFIED")
+  reference  String?   @unique
+  reversesId String?   @unique
   reason     String?
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   billId     String
-  bill       Bill     @relation(fields: [billId], references: [id], onDelete: Restrict)
-  amount     Decimal  @db.Decimal(16, 2)
+  bill       Bill      @relation(fields: [billId], references: [id], onDelete: Restrict)
+  amount     Decimal   @db.Decimal(16, 2)
   cashierId  String
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 }
 
 model Visit {
@@ -325,14 +325,14 @@ model Shift {
 }
 
 model Purchase {
- invoice SupplierInvoice?
-  id        String        @id @default(uuid())
+  invoice   SupplierInvoice?
+  id        String           @id @default(uuid())
   supplier  String
   itemId    String
-  item      InventoryItem @relation(fields: [itemId], references: [id])
+  item      InventoryItem    @relation(fields: [itemId], references: [id])
   quantity  Int
-  status    String        @default("REQUESTED")
-  createdAt DateTime      @default(now())
+  status    String           @default("REQUESTED")
+  createdAt DateTime         @default(now())
 }
 
 model Claim {
@@ -356,79 +356,88 @@ model ReleasedReport {
 }
 
 model StaffLeave {
- id String @id @default(uuid())
- userId String
- user User @relation(fields:[userId],references:[id])
- category String
- starts DateTime
- ends DateTime
- status String @default("SUBMITTED")
+  id       String   @id @default(uuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  category String
+  starts   DateTime
+  ends     DateTime
+  status   String   @default("SUBMITTED")
 }
+
 model Payroll {
- id String @id @default(uuid())
- userId String
- user User @relation(fields:[userId],references:[id])
- period String
- base Decimal @db.Decimal(16,2)
- allowances Decimal @db.Decimal(16,2)
- deductions Decimal @db.Decimal(16,2)
- net Decimal @db.Decimal(16,2)
- status String @default("SUBMITTED")
- @@unique([userId,period])
+  id         String  @id @default(uuid())
+  userId     String
+  user       User    @relation(fields: [userId], references: [id])
+  period     String
+  base       Decimal @db.Decimal(16, 2)
+  allowances Decimal @db.Decimal(16, 2)
+  deductions Decimal @db.Decimal(16, 2)
+  net        Decimal @db.Decimal(16, 2)
+  status     String  @default("SUBMITTED")
+
+  @@unique([userId, period])
 }
+
 model SupplierInvoice {
- id String @id @default(uuid())
- purchaseId String @unique
- purchase Purchase @relation(fields:[purchaseId],references:[id])
- reference String
- amount Decimal @db.Decimal(16,2)
- paid Decimal @default(0) @db.Decimal(16,2)
- due DateTime @db.Date
- payments SupplierPayment[]
+  id         String            @id @default(uuid())
+  purchaseId String            @unique
+  purchase   Purchase          @relation(fields: [purchaseId], references: [id])
+  reference  String
+  amount     Decimal           @db.Decimal(16, 2)
+  paid       Decimal           @default(0) @db.Decimal(16, 2)
+  due        DateTime          @db.Date
+  payments   SupplierPayment[]
 }
+
 model SupplierPayment {
- id String @id @default(uuid())
- invoiceId String
- invoice SupplierInvoice @relation(fields:[invoiceId],references:[id])
- reference String @unique
- amount Decimal @db.Decimal(16,2)
- createdAt DateTime @default(now())
+  id        String          @id @default(uuid())
+  invoiceId String
+  invoice   SupplierInvoice @relation(fields: [invoiceId], references: [id])
+  reference String          @unique
+  amount    Decimal         @db.Decimal(16, 2)
+  createdAt DateTime        @default(now())
 }
+
 model Closeout {
- id String @id @default(uuid())
- cashierId String
- cashier User @relation(fields:[cashierId],references:[id])
- payments Payment[]
- opening Decimal @db.Decimal(16,2)
- counted Decimal @db.Decimal(16,2)
- expected Decimal @db.Decimal(16,2)
- variance Decimal @db.Decimal(16,2)
- createdAt DateTime @default(now())
+  id        String    @id @default(uuid())
+  cashierId String
+  cashier   User      @relation(fields: [cashierId], references: [id])
+  payments  Payment[]
+  opening   Decimal   @db.Decimal(16, 2)
+  counted   Decimal   @db.Decimal(16, 2)
+  expected  Decimal   @db.Decimal(16, 2)
+  variance  Decimal   @db.Decimal(16, 2)
+  createdAt DateTime  @default(now())
 }
+
 model Amendment {
- id String @id @default(uuid())
- recordId String
- record MedicalRecord @relation(fields:[recordId],references:[id])
- actorId String
- actor User @relation(fields:[actorId],references:[id])
- revision Int
- diagnosis String
- prescription String
- reason String
- createdAt DateTime @default(now())
- @@unique([recordId,revision])
+  id           String        @id @default(uuid())
+  recordId     String
+  record       MedicalRecord @relation(fields: [recordId], references: [id])
+  actorId      String
+  actor        User          @relation(fields: [actorId], references: [id])
+  revision     Int
+  diagnosis    String
+  prescription String
+  reason       String
+  createdAt    DateTime      @default(now())
+
+  @@unique([recordId, revision])
 }
+
 model ConsentEvent {
- id String @id @default(uuid())
- patientId String
- patient Patient @relation(fields:[patientId],references:[id])
- actorId String
- actor User @relation(fields:[actorId],references:[id])
- enabled Boolean
- createdAt DateTime @default(now())
+  id        String   @id @default(uuid())
+  patientId String
+  patient   Patient  @relation(fields: [patientId], references: [id])
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  enabled   Boolean
+  createdAt DateTime @default(now())
 }
+
 model BranchIdentity {
- id Int @id
- code String
- createdAt DateTime @default(now())
+  id        Int      @id
+  code      String
+  createdAt DateTime @default(now())
 }

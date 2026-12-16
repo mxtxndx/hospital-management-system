@@ -37,7 +37,16 @@ for (const width of [1366, 390])
     await page.getByText("Book appointment").click();
     await page.locator("[name=patient]").selectOption("p");
     await page.locator("[name=doctor]").selectOption("d");
-    await page.getByText("Save appointment").click();
+    const save = page.getByText("Save appointment");
+    await page.context().setOffline(true);
+    await expect(save).toBeDisabled();
+    await expect(page.getByText(/Offline\./)).toBeVisible();
+    await page.context().setOffline(false);
+    await expect(save).toBeEnabled();
+    await expect(page.locator("[name=patient]")).toHaveValue("p");
+    await expect(page.locator("[name=doctor]")).toHaveValue("d");
+    expect(slots).toHaveLength(0);
+    await save.click();
     await expect(page.locator("time")).toContainText("09:00");
     await page.getByText("Reschedule", { exact: true }).click();
     await page.locator("[name=date]").fill("2030-04-02T12:30");
