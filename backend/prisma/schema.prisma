@@ -33,6 +33,7 @@ enum BillStatus {
 }
 
 model User {
+ amendments Amendment[]
  closeouts Closeout[]
  payroll Payroll[]
  leaves StaffLeave[]
@@ -118,6 +119,8 @@ model Appointment {
 }
 
 model MedicalRecord {
+ revision Int @default(0)
+ amendments Amendment[]
   id           String   @id @default(uuid())
   patientId    String
   doctorId     String
@@ -398,4 +401,17 @@ model Closeout {
  expected Decimal @db.Decimal(16,2)
  variance Decimal @db.Decimal(16,2)
  createdAt DateTime @default(now())
+}
+model Amendment {
+ id String @id @default(uuid())
+ recordId String
+ record MedicalRecord @relation(fields:[recordId],references:[id])
+ actorId String
+ actor User @relation(fields:[actorId],references:[id])
+ revision Int
+ diagnosis String
+ prescription String
+ reason String
+ createdAt DateTime @default(now())
+ @@unique([recordId,revision])
 }

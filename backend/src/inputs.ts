@@ -90,6 +90,8 @@ export class CreateMedicalRecords {
   @Length(1, 2000) prescription!: string;
 }
 export class UpdateMedicalRecords {
+  @Length(3, 500) reason!: string;
+  @IsInt() @Min(0) revision!: number;
   @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) diagnosis?: string;
   @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) prescription?: string;
 }

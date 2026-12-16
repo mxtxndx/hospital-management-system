@@ -253,6 +253,7 @@ function View() {
         "updatedAt",
         "items",
         "attachments",
+        "amendments",
         "patientId",
         "doctorId",
         "userId",
@@ -673,6 +674,7 @@ function View() {
                 {cols.map((k) => (
                   <Th key={k}>{label(k)}</Th>
                 ))}
+                {page === "medical-records" && <Th>Corrections</Th>}
                 {page === "users" && <Th>Sessions</Th>}
                 {action && <Th>Update</Th>}
               </Tr>
@@ -693,6 +695,74 @@ function View() {
                         : r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
                     </Td>
                   ))}
+                  {page === "medical-records" && (
+                    <Td>
+                      <details>
+                        <summary>
+                          Amend or view history ({r.amendments.length})
+                        </summary>
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const body = Object.fromEntries(
+                              new FormData(e.currentTarget),
+                            );
+                            setBusy(true);
+                            try {
+                              await api.put("/medical-records/" + r.id, {
+                                ...body,
+                                revision: r.revision,
+                              });
+                              reload((n) => n + 1);
+                            } catch {
+                              setError(
+                                "Correction failed. Check the record version and reason.",
+                              );
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <label>
+                            Diagnosis
+                            <Input
+                              required
+                              name="diagnosis"
+                              defaultValue={r.diagnosis}
+                            />
+                          </label>
+                          <label>
+                            Prescription
+                            <Input
+                              required
+                              name="prescription"
+                              defaultValue={r.prescription}
+                            />
+                          </label>
+                          <label>
+                            Reason
+                            <Input required minLength={3} name="reason" />
+                          </label>
+                          <Button type="submit" isDisabled={busy}>
+                            Save amendment
+                          </Button>
+                        </form>
+                        {r.amendments.map((a: any) => (
+                          <Box key={a.id} whiteSpace="normal">
+                            <b>
+                              Revision {a.revision} · {a.actor.name}
+                            </b>
+                            <p>
+                              {new Date(a.createdAt).toLocaleString()} ·{" "}
+                              {a.reason}
+                            </p>
+                            <p>Previous diagnosis: {a.diagnosis}</p>
+                            <p>Previous prescription: {a.prescription}</p>
+                          </Box>
+                        ))}
+                      </details>
+                    </Td>
+                  )}
                   {page === "users" && (
                     <Td>
                       <Button

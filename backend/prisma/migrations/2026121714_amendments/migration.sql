@@ -1,0 +1,2 @@
+ALTER TABLE "MedicalRecord" ADD COLUMN revision INT NOT NULL DEFAULT 0;
+CREATE TABLE "Amendment"(id TEXT PRIMARY KEY,"recordId" TEXT NOT NULL REFERENCES "MedicalRecord"(id),"actorId" TEXT NOT NULL REFERENCES "User"(id),revision INT NOT NULL,diagnosis TEXT NOT NULL,prescription TEXT NOT NULL,reason TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE("recordId",revision));

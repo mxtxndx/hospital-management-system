@@ -453,6 +453,29 @@ test("clinical access and revocation", async (t) => {
     ops.close(drawerUser, { opening: 100, counted: 100 }),
     /unreconciled/,
   );
+  const records = app.get(
+    require("./dist/medical-records/medical-records.service")
+      .MedicalRecordsService,
+  );
+  const original = await db.medicalRecord.findFirstOrThrow({
+    where: { patientId: mine.id },
+  });
+  await oneWinner(() =>
+    records.update(
+      original.id,
+      {
+        diagnosis: "Correction " + randomUUID(),
+        reason: "Test correction",
+        revision: 0,
+      },
+      doc.userId,
+    ),
+  );
+  const corrected = await records.findOne(original.id);
+  assert.equal(corrected.revision, 1);
+  assert.equal(corrected.amendments.length, 1);
+  assert.equal(corrected.amendments[0].diagnosis, original.diagnosis);
+  assert.equal(corrected.amendments[0].actorId, doc.userId);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
