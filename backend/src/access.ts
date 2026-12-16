@@ -302,7 +302,12 @@ export class Summary {
     return rows.map((r) => ({
       id: r.id,
       date: r.createdAt,
-      department: r.event.kind === "LAB_REVIEW" ? "Laboratory" : "Imaging",
+      department:
+        r.event.kind === "DISCHARGE"
+          ? "Discharge"
+          : r.event.kind === "LAB_REVIEW"
+            ? "Laboratory"
+            : "Imaging",
       summary: r.summary,
     }));
   }

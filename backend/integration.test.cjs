@@ -549,6 +549,21 @@ test("clinical access and revocation", async (t) => {
     "hms:" + (process.env.HMS_BRANCH || "local"),
   );
   assert.throws(() => jwt.verify(token, { issuer: "hms:unrelated-site" }));
+  const discharge = await db.visitEvent.findFirstOrThrow({
+    where: { visitId: visit.id, kind: "DISCHARGE" },
+  });
+  const publish = (id) =>
+    visits.release({ user: { id, role: "DOCTOR" } }, discharge.id, {
+      summary: "Synthetic discharge instructions",
+    });
+  await assert.rejects(publish(other.id));
+  await oneWinner(() => publish(doc.userId));
+  const instructions = (await summary.reports({ user })).find(
+    (r) => r.department === "Discharge",
+  );
+  assert.equal(instructions.summary, "Synthetic discharge instructions");
+  assert.equal(instructions.note, undefined);
+  assert.equal((await summary.reports({ user: { id: other.id } })).length, 0);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

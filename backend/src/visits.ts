@@ -110,28 +110,37 @@ export class VisitsController {
     const event = await this.db.visitEvent.findFirst({
       where: {
         id,
-        kind: { in: ["LAB_REVIEW", "IMAGING_REVIEW"] },
+        kind: { in: ["LAB_REVIEW", "IMAGING_REVIEW", "DISCHARGE"] },
         visit: { doctor: { userId: req.user.id } },
       },
     });
     if (!event) throw new ForbiddenException();
-    const verified = await this.db.visitEvent.findFirst({
-      where: {
-        visitId: event.visitId,
-        kind: event.kind.replace("REVIEW", "VERIFY"),
-        createdAt: { lte: event.createdAt },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!verified) throw new ConflictException("No verified report");
-    return this.db.releasedReport.create({
-      data: {
-        visitId: event.visitId,
-        eventId: id,
-        releasedBy: req.user.id,
-        summary: input.summary,
-      },
-    });
+    if (!input.summary.trim()) throw new ConflictException("Enter a summary");
+    if (event.kind !== "DISCHARGE") {
+      const verified = await this.db.visitEvent.findFirst({
+        where: {
+          visitId: event.visitId,
+          kind: event.kind.replace("REVIEW", "VERIFY"),
+          createdAt: { lte: event.createdAt },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!verified) throw new ConflictException("No verified report");
+    }
+    try {
+      return await this.db.releasedReport.create({
+        data: {
+          visitId: event.visitId,
+          eventId: id,
+          releasedBy: req.user.id,
+          summary: input.summary.trim(),
+        },
+      });
+    } catch (error: any) {
+      if (error.code === "P2002")
+        throw new ConflictException("Summary already released");
+      throw error;
+    }
   }
   @Get() queue(@Req() req: any) {
     const prefix =

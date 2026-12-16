@@ -610,7 +610,9 @@ function View() {
                   .map(([k, v]) => label(k) + " " + v)
                   .join(" · ")}
                 {role === "DOCTOR" &&
-                  ["LAB_REVIEW", "IMAGING_REVIEW"].includes(event.kind) &&
+                  ["LAB_REVIEW", "IMAGING_REVIEW", "DISCHARGE"].includes(
+                    event.kind,
+                  ) &&
                   (event.report ? (
                     <Text>Summary released</Text>
                   ) : (
@@ -626,10 +628,16 @@ function View() {
                           );
                       }}
                     >
-                      <Input
+                      <textarea
+                        rows={4}
+                        style={{ width: "100%", border: "1px solid #888" }}
                         required
                         name="summary"
-                        placeholder="Patient-facing summary"
+                        placeholder={
+                          event.kind === "DISCHARGE"
+                            ? "Discharge instructions and follow-up for the patient"
+                            : "Patient-facing summary"
+                        }
                       />
                       <Button type="submit" isDisabled={busy}>
                         Release summary
