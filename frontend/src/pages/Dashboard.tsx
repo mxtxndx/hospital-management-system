@@ -796,6 +796,48 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "operations/claims" &&
+                        k === "status" &&
+                        r.status === "SUBMITTED" && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              if (
+                                !confirm(
+                                  "Check reference " +
+                                    r.reference +
+                                    " with the configured insurer gateway?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                const { data } = await api.post(
+                                  "/operations/claims/" + r.id + "/check",
+                                );
+                                alert(
+                                  r.insurer +
+                                    " · " +
+                                    r.reference +
+                                    " · " +
+                                    data.status +
+                                    " as of " +
+                                    new Date(data.checkedAt).toLocaleString() +
+                                    ". Local claim unchanged.",
+                                );
+                              } catch {
+                                setError(
+                                  "Insurer lookup unavailable. Check claim and gateway configuration.",
+                                );
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            Check insurer
+                          </Button>
+                        )}
                       {page === "pharmacy/recalls" &&
                         k === "review" &&
                         !r.review && (

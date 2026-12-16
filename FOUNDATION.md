@@ -53,6 +53,10 @@ The assigned doctor can release separate discharge instructions to the linked pa
 
 By default staff record references manually. To require a read-only settlement lookup for MTN and Airtel, configure all four backend variables HMS_PAYMENT_LOOKUP_URL, HMS_PAYMENT_TOKEN, HMS_PAYMENT_MERCHANT and HMS_PAYMENT_CURRENCY. Partial configuration blocks these entries. Use a trusted HTTPS adapter with a dedicated read-only token. The server posts method and reference as JSON with bearer authentication. A successful JSON response must match method, reference, merchant, currency, billId and amount as a decimal string, with status SETTLED. The bill UUID must already be associated with the provider transaction. Receipts show the verification timestamp. No collections or refunds are initiated. Validate the adapter in a sandbox before deployment.
 
+## Insurer status checks
+
+For a trusted read-only claims adapter set HMS_CLAIMS_LOOKUP_URL and HMS_CLAIMS_TOKEN on the backend. An administrator can explicitly check submitted claims. The HTTPS endpoint receives a bearer-authenticated JSON POST containing insurer and reference. Return both values unchanged and a status of PENDING, APPROVED or REJECTED. Check results are advisory. The lookup does not change claims, submit invoices or post payments. Test each provider adapter separately before enabling it.
+
 ## Workflow limits
 
 - Patients can cancel their own future bookings after confirmation. A change of appointment time invalidates a pending cancellation.

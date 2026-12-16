@@ -395,6 +395,16 @@ export class OperationsController {
       orderBy: { createdAt: "desc" },
     });
   }
+  @Post("claims/:id/check")
+  async checkClaim(@Param("id", ParseUUIDPipe) id: string) {
+    const claim = await this.db.claim.findUniqueOrThrow({
+      where: { id },
+      select: { insurer: true, reference: true, status: true },
+    });
+    if (claim.status !== "SUBMITTED")
+      throw new ConflictException("Submit the claim before checking");
+    return lookupClaim(claim.insurer, claim.reference);
+  }
   @Patch("claims/:id/status") async decide(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() d: Decision,
@@ -463,5 +473,48 @@ export class OperationsController {
     });
     if (!result.count) throw new ConflictException();
     return result;
+  }
+}
+
+export async function lookupClaim(
+  insurer: string,
+  reference: string,
+  env: NodeJS.ProcessEnv = process.env,
+  request: typeof fetch = fetch,
+) {
+  const { HMS_CLAIMS_LOOKUP_URL: url, HMS_CLAIMS_TOKEN: token } = env;
+  if (!url || !token) throw new ConflictException("Insurer lookup is disabled");
+  try {
+    const endpoint = new URL(url);
+    if (
+      endpoint.protocol !== "https:" ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    )
+      throw Error();
+    const response = await request(endpoint, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({ insurer, reference }),
+    });
+    if (!response.ok) throw Error();
+    const result = (await response.json()) as Record<string, unknown>;
+    if (
+      result.insurer !== insurer ||
+      result.reference !== reference ||
+      typeof result.status !== "string" ||
+      !["PENDING", "APPROVED", "REJECTED"].includes(result.status)
+    )
+      throw Error();
+    return { status: result.status, checkedAt: new Date() };
+  } catch {
+    throw new ConflictException("Cannot confirm the insurer response");
   }
 }

@@ -790,6 +790,42 @@ test("clinical access and revocation", async (t) => {
       HMS_PAYMENT_TOKEN: "test",
     }),
   );
+  const { lookupClaim } = require("./dist/operations");
+  const lookup = (patch) =>
+    lookupClaim(
+      "Example",
+      "ref",
+      {
+        HMS_CLAIMS_LOOKUP_URL: "https://claims.invalid/status",
+        HMS_CLAIMS_TOKEN: "test",
+      },
+      async (url, options) => {
+        assert.deepEqual(JSON.parse(options.body), {
+          insurer: "Example",
+          reference: "ref",
+        });
+        return {
+          ok: true,
+          json: async () => ({
+            insurer: "Example",
+            reference: "ref",
+            status: "APPROVED",
+            note: "private",
+            ...patch,
+          }),
+        };
+      },
+    );
+  const result = await lookup({});
+  assert.equal(result.status, "APPROVED");
+  assert.equal(result.note, undefined);
+  for (const patch of [
+    { reference: "invalid" },
+    { insurer: "other" },
+    { status: "UNKNOWN" },
+  ])
+    await assert.rejects(lookup(patch));
+  await assert.rejects(ops.checkClaim(claim.id), /Submit/);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
