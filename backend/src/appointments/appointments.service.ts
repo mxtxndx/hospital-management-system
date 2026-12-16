@@ -10,11 +10,17 @@ import { AppointmentStatus } from "@prisma/client";
 export class AppointmentsService {
   constructor(private prisma: PrismaService) {}
 
-  create(data:{doctorId:string;patientId:string;date:Date;duration?:number;notes?:string}){
-   return schedule(this.prisma,data)
+  create(data: {
+    doctorId: string;
+    patientId: string;
+    date: Date;
+    duration?: number;
+    notes?: string;
+  }) {
+    return schedule(this.prisma, data);
   }
-  move(id:string,date:Date,duration?:number){
-   return schedule(this.prisma,{id,date,duration})
+  move(id: string, date: Date, duration?: number) {
+    return schedule(this.prisma, { id, date, duration });
   }
   async findAll(userId: string | undefined) {
     return this.prisma.appointment.findMany({
@@ -48,7 +54,7 @@ export class AppointmentsService {
 
   async updateStatus(id: string, status: AppointmentStatus) {
     return this.prisma.appointment.update({
-      where: { id, status:"BOOKED" },
+      where: { id, status: "BOOKED" },
       data: { status },
     });
   }
@@ -60,29 +66,60 @@ export class AppointmentsService {
   }
 }
 
-type Booking={date:Date;duration?:number}&({id:string}|{doctorId:string;patientId:string;notes?:string})
-export async function schedule(db:PrismaService,input:Booking){
- try{
- return await db.$transaction(async tx=>{
- const previous='id' in input?await tx.appointment.findUnique({where:{id:input.id,status:'BOOKED'}}):input
- if(!previous)throw new ConflictException('Only active bookings can move')
- const {doctorId,patientId}=previous
- const duration=input.duration??previous.duration??30
- const date=input.date
- const end=new Date(+date+duration*60000)
- const doctor=await tx.doctor.findUniqueOrThrow({where:{id:doctorId}})
- const shifts=await tx.shift.findMany({where:{userId:doctor.userId,ends:{gt:new Date()}}})
- if(shifts.length&&!shifts.some(s=>s.starts<=date&&s.ends>=end))throw new ConflictException('Outside scheduled hours')
- const candidates=await tx.appointment.findMany({where:{
- status:'BOOKED',OR:[{doctorId},{patientId}],
- date:{gt:new Date(+date-86400000),lt:end},
- ...('id' in input?{id:{not:input.id}}:{})
- },select:{date:true,duration:true}})
- if(candidates.some(s=>+s.date+s.duration*60000>+date))throw new ConflictException('Appointment overlaps')
- return 'id' in input?tx.appointment.update({where:{id:input.id,status:'BOOKED'},data:{date,duration}}):tx.appointment.create({data:{...input,duration}})
- },{isolationLevel:'Serializable'})
- }catch(e:any){
- if(['P2002','P2034','P2025'].includes(e.code))throw new ConflictException('Refresh the schedule')
- throw e
- }
+type Booking = { date: Date; duration?: number } & (
+  | { id: string }
+  | { doctorId: string; patientId: string; notes?: string }
+);
+export async function schedule(db: PrismaService, input: Booking) {
+  try {
+    return await db.$transaction(
+      async (tx) => {
+        const previous =
+          "id" in input
+            ? await tx.appointment.findUnique({
+                where: { id: input.id, status: "BOOKED" },
+              })
+            : input;
+        if (!previous)
+          throw new ConflictException("Only active bookings can move");
+        const { doctorId, patientId } = previous;
+        const duration = input.duration ?? previous.duration ?? 30;
+        const date = input.date;
+        const end = new Date(+date + duration * 60000);
+        const doctor = await tx.doctor.findUniqueOrThrow({
+          where: { id: doctorId },
+        });
+        const shifts = await tx.shift.findMany({
+          where: { userId: doctor.userId, ends: { gt: new Date() } },
+        });
+        if (
+          shifts.length &&
+          !shifts.some((s) => s.starts <= date && s.ends >= end)
+        )
+          throw new ConflictException("Outside scheduled hours");
+        const candidates = await tx.appointment.findMany({
+          where: {
+            status: "BOOKED",
+            OR: [{ doctorId }, { patientId }],
+            date: { gt: new Date(+date - 86400000), lt: end },
+            ...("id" in input ? { id: { not: input.id } } : {}),
+          },
+          select: { date: true, duration: true },
+        });
+        if (candidates.some((s) => +s.date + s.duration * 60000 > +date))
+          throw new ConflictException("Appointment overlaps");
+        return "id" in input
+          ? tx.appointment.update({
+              where: { id: input.id, status: "BOOKED" },
+              data: { date, duration },
+            })
+          : tx.appointment.create({ data: { ...input, duration } });
+      },
+      { isolationLevel: "Serializable" },
+    );
+  } catch (e: any) {
+    if (["P2002", "P2034", "P2025"].includes(e.code))
+      throw new ConflictException("Refresh the schedule");
+    throw e;
+  }
 }

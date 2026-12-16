@@ -23,10 +23,22 @@ Before setting NODE_ENV to production, provision an independent random Base32 TO
 
 Back up and restore to staging first. Check duplicate BOOKED rows for each doctor and timestamp. Reconcile decimal rounding and historical paid balances separately. Old balances do not create payment rows. Review account roles and rotate JWT_SECRET. Account linking requires staff to verify patient identity before confirming. Review linked accounts before enabling patient access.
 
-## Limits
+## Browser and database checks
 
-- Assignment checks use appointment and visit relationships. Audit entries describe requests. There is no full consent, retention or correction workflow.
-- The patient picker shows up to 100 matching results. Calendar scheduling, comprehensive settings, accessibility and mobile usability need more work.
-- The visit queue uses free-text notes. Dedicated nursing, lab verification, imaging integration, ward and structured prescribing workflows are pending. Bed codes are unique while occupied but have no room catalogue.
-- Receipts cover new payments. Refunds, batch dispensing, insurer claims, procurement, HR and cashier reconciliation remain incomplete.
-- The portal covers linked appointments and bills only. Mobile money, SMS, branch isolation and interoperability are pending. The forecast is a historical average. No clinical AI service is connected.
+Use a disposable database. From the backend directory run npm run test:foundation and npm run test:postgres. The latter requires the isolated hms_test database. Test users, visits, and transactions are retained in the test database.
+
+In frontend run npx playwright test. The default configuration uses Microsoft Edge with Kampala time. The calendar tests use simulated API responses at 390 and 1366 pixels. Set HMS_E2E=1 and supply DATABASE_URL pointing to hms_test on 127.0.0.1 to include the live portal test. Compile the backend first. The browser test starts NestJS on an ephemeral loopback port and redirects API calls to it. It uses generated credentials.
+
+## Operational scope
+
+- Calendar entries default to 30 minutes, including migrated bookings. Scheduling checks both patient and doctor overlap. When a doctor has future shifts, bookings must fit one of them. Check old bookings and shift coverage before scheduling.
+- Patient numbers are generated locally. Age is derived from the birth date in patient lists, with recorded age retained for unknown birth dates. Registration checks matching name, birth date and contact where available. It does not merge records.
+- Create ward, room and bed codes before admission. Triage and ward rounds accept structured observations. Diagnostic result entry requires another operator for verification. The assigned doctor releases a separate patient-facing summary after review. A visit supports one active diagnostic request at a time.
+- Stock batch receipts increment total inventory. Marking a purchase received records its workflow state only. Enter inventory through the batch receipt screen. Dispensing decrements a valid matching batch, inventory, and the open prescription quantity in one transaction. Legacy manual inventory quantities are not automatically assigned to lots.
+- Payment references are manually recorded. Reversals post negative entries. Claim status changes have no payment side effects. Cashbook totals use UTC. Exported CSV and printed data require local protection.
+- The portal shows appointments, reminders, payments, released summaries and prescriptions. Its FHIR R4 export contains patient demographics only. It has not been certified against a hospital profile.
+- Request and outcome audit events are separate. Outcome logging is best effort. Access rules and retention policy require local review.
+
+## Outstanding work
+
+Live mobile money, SMS, insurer exchange, imaging archives, multi-site isolation, offline synchronization and clinical AI are not connected. No credentials or patient data should be sent to external providers during local tests. Forecasts use historical averages. Full payroll, leave, supplier accounting, cash drawer closeout, clinical amendments, consent management and production recovery validation remain outside this checkpoint.

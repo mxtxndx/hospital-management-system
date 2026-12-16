@@ -23,21 +23,34 @@ const sections = [
     [
       "",
       "appointments",
-      "visits","visits/beds",
+      "visits",
+      "visits/beds",
       "patients",
       "doctors",
       "medical-records",
-      "dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/reports","dashboard/reminders","dashboard/receipts",
+      "dashboard/portal",
+      "dashboard/contact",
+      "dashboard/medicines",
+      "dashboard/reports",
+      "dashboard/reminders",
+      "dashboard/receipts",
     ],
   ],
   [
     "Operations",
     [
-      "inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing",
-      "operations/claims","operations/shifts","operations/purchases","billing",
+      "inventory",
+      "pharmacy/batches",
+      "pharmacy/prescriptions",
+      "pharmacy/dispensing",
+      "operations/claims",
+      "operations/shifts",
+      "operations/purchases",
+      "billing",
       "billing/receipts",
       "dashboard/operations",
-      "dashboard/cashbook","dashboard/forecast",
+      "dashboard/cashbook",
+      "dashboard/forecast",
     ],
   ],
   ["Administration", ["users", "dashboard/links", "dashboard/audit"]],
@@ -45,28 +58,62 @@ const sections = [
 const titles: Record<string, string> = {
   "": "Overview",
   appointments: "Appointments",
-  visits: "Visit queue","visits/beds":"Wards and beds",
+  visits: "Visit queue",
+  "visits/beds": "Wards and beds",
   patients: "Patients",
   doctors: "Doctors",
   "medical-records": "Clinical records",
-  inventory: "Inventory","pharmacy/batches":"Stock batches","pharmacy/prescriptions":"Prescriptions","pharmacy/dispensing":"Dispensing",
-  "operations/claims":"Insurance claims","operations/shifts":"Staff shifts","operations/purchases":"Purchase orders",billing: "Invoices",
+  inventory: "Inventory",
+  "pharmacy/batches": "Stock batches",
+  "pharmacy/prescriptions": "Prescriptions",
+  "pharmacy/dispensing": "Dispensing",
+  "operations/claims": "Insurance claims",
+  "operations/shifts": "Staff shifts",
+  "operations/purchases": "Purchase orders",
+  billing: "Invoices",
   "billing/receipts": "Receipts",
   "dashboard/operations": "Reports",
-  "dashboard/cashbook":"Cashbook","dashboard/forecast": "Forecast",
+  "dashboard/cashbook": "Cashbook",
+  "dashboard/forecast": "Forecast",
   users: "Staff accounts",
   "dashboard/links": "Patient accounts",
   "dashboard/audit": "Audit log",
-  "dashboard/portal": "My care","dashboard/contact":"My contact","dashboard/medicines":"My prescriptions","dashboard/reports":"My results","dashboard/reminders":"Next seven days","dashboard/receipts":"My payments",
+  "dashboard/portal": "My care",
+  "dashboard/contact": "My contact",
+  "dashboard/medicines": "My prescriptions",
+  "dashboard/reports": "My results",
+  "dashboard/reminders": "Next seven days",
+  "dashboard/receipts": "My payments",
 };
 const roles: Record<string, string[]> = {
-  DOCTOR: ["visits/beds","pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
+  DOCTOR: [
+    "visits/beds",
+    "pharmacy/prescriptions",
+    "appointments",
+    "visits",
+    "patients",
+    "doctors",
+    "medical-records",
+  ],
   RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
-  CASHIER:["billing","billing/receipts"],
-  LAB:["visits"],RADIOLOGY:["visits"],
-  NURSE:["visits","visits/beds"],
-  PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
-  PATIENT: ["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/reports","dashboard/reminders","dashboard/receipts"],
+  CASHIER: ["billing", "billing/receipts"],
+  LAB: ["visits"],
+  RADIOLOGY: ["visits"],
+  NURSE: ["visits", "visits/beds"],
+  PHARMACIST: [
+    "inventory",
+    "pharmacy/batches",
+    "pharmacy/prescriptions",
+    "pharmacy/dispensing",
+  ],
+  PATIENT: [
+    "dashboard/portal",
+    "dashboard/contact",
+    "dashboard/medicines",
+    "dashboard/reports",
+    "dashboard/reminders",
+    "dashboard/receipts",
+  ],
 };
 const icons: Record<string, typeof MdPeople> = {
   "": MdDashboard,
@@ -84,13 +131,33 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = useLocation().pathname.slice(1);
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-  const display:Record<string,string>={...titles,visits:user.role==="LAB"?"Lab worklist":user.role==="RADIOLOGY"?"Imaging worklist":titles.visits}
+  const display: Record<string, string> = {
+    ...titles,
+    visits:
+      user.role === "LAB"
+        ? "Lab worklist"
+        : user.role === "RADIOLOGY"
+          ? "Imaging worklist"
+          : titles.visits,
+  };
   const allowed = (p: string) =>
-    p === "" || user.role === "ADMIN"&&!["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/reports","dashboard/reminders","dashboard/receipts"].includes(p) || roles[user.role]?.includes(p);
+    p === "" ||
+    (user.role === "ADMIN" &&
+      ![
+        "dashboard/portal",
+        "dashboard/contact",
+        "dashboard/medicines",
+        "dashboard/reports",
+        "dashboard/reminders",
+        "dashboard/receipts",
+      ].includes(p)) ||
+    roles[user.role]?.includes(p);
   if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
     return <Navigate to="/" replace />;
-  if(!path&&user.role==="CASHIER")return <Navigate to="/billing" replace/>
-  if(!path&&["LAB","RADIOLOGY","NURSE"].includes(user.role))return <Navigate to="/visits" replace/>
+  if (!path && user.role === "CASHIER")
+    return <Navigate to="/billing" replace />;
+  if (!path && ["LAB", "RADIOLOGY", "NURSE"].includes(user.role))
+    return <Navigate to="/visits" replace />;
   if (!path && user.role === "PATIENT")
     return <Navigate to="/dashboard/portal" replace />;
   async function logout() {

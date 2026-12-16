@@ -81,7 +81,9 @@ test("clinical access and revocation", async (t) => {
     data: { patientId: mine.id, doctorId: doc.id },
   });
   assert.equal((await api("/visits", 200))[0].id, visit.id);
-  await db.bed.create({data:{code:doc.id.toUpperCase(),room:'101',ward:'Test'}})
+  await db.bed.create({
+    data: { code: doc.id.toUpperCase(), room: "101", ward: "Test" },
+  });
   const action = async (kind, expected = 200) => {
     const response = await fetch(
       (await app.getUrl()) + "/visits/" + visit.id + "/event",
@@ -91,7 +93,12 @@ test("clinical access and revocation", async (t) => {
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },
-        body: JSON.stringify({ kind, observations:kind==="TRIAGE"?{pulseBpm:72}:undefined, note: "Test", bed: doc.id }),
+        body: JSON.stringify({
+          kind,
+          observations: kind === "TRIAGE" ? { pulseBpm: 72 } : undefined,
+          note: "Test",
+          bed: doc.id,
+        }),
       },
     );
     assert.equal(response.status, expected, await response.text());
@@ -107,113 +114,269 @@ test("clinical access and revocation", async (t) => {
     "DISCHARGE",
     "CLOSE",
   ])
-    if(kind==='LAB_RESULT'){
-      const svc=app.get(require('./dist/visits').VisitsController)
-      const technician=async()=>({user:await db.user.create({data:{name:'Lab',role:'LAB',email:randomUUID()+'@example.org',passwordHash:await bcrypt.hash(password,4)}})})
-      const lab=await technician()
-      assert.ok((await svc.queue(lab)).some(row=>row.id===visit.id))
-      await svc.event(lab,visit.id,{kind,note:'Synthetic'})
-      const verification={kind:'LAB_VERIFY',note:'Verified'}
-      await assert.rejects(svc.event(lab,visit.id,verification))
-      await svc.event(await technician(),visit.id,verification)
-    }else await action(kind);
+    if (kind === "LAB_RESULT") {
+      const svc = app.get(require("./dist/visits").VisitsController);
+      const technician = async () => ({
+        user: await db.user.create({
+          data: {
+            name: "Lab",
+            role: "LAB",
+            email: randomUUID() + "@example.org",
+            passwordHash: await bcrypt.hash(password, 4),
+          },
+        }),
+      });
+      const lab = await technician();
+      assert.ok((await svc.queue(lab)).some((row) => row.id === visit.id));
+      await svc.event(lab, visit.id, { kind, note: "Synthetic" });
+      const verification = { kind: "LAB_VERIFY", note: "Verified" };
+      await assert.rejects(svc.event(lab, visit.id, verification));
+      await svc.event(await technician(), visit.id, verification);
+    } else await action(kind);
   const closed = await db.visit.findUnique({ where: { id: visit.id } });
   assert.equal(closed.status, "CLOSED");
   assert.equal(closed.bed, null);
-  const catalogue=await app.get(require('./dist/visits').VisitsController).beds({user:{role:'NURSE'}})
-  assert.equal(catalogue.find(b=>b.code===doc.id.toUpperCase()).status,'Available')
-  assert.equal((await db.visitEvent.findFirstOrThrow({where:{visitId:visit.id,kind:"TRIAGE"}})).observations.pulseBpm,72)
-  const {BillingService}=require('./dist/billing/billing.service')
-  const {InventoryService}=require('./dist/inventory/inventory.service')
-  const billing=app.get(BillingService)
-  const inventory=app.get(InventoryService)
-  const bill=await billing.create({patientId:mine.id,items:[{description:'Synthetic',amount:10}]})
-  const item=await inventory.create({name:randomUUID(),stock:1})
-  async function oneWinner(run){
-    const results=await Promise.allSettled([run(),run()])
-    assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+  const catalogue = await app
+    .get(require("./dist/visits").VisitsController)
+    .beds({ user: { role: "NURSE" } });
+  assert.equal(
+    catalogue.find((b) => b.code === doc.id.toUpperCase()).status,
+    "Available",
+  );
+  assert.equal(
+    (
+      await db.visitEvent.findFirstOrThrow({
+        where: { visitId: visit.id, kind: "TRIAGE" },
+      })
+    ).observations.pulseBpm,
+    72,
+  );
+  const { BillingService } = require("./dist/billing/billing.service");
+  const { InventoryService } = require("./dist/inventory/inventory.service");
+  const billing = app.get(BillingService);
+  const inventory = app.get(InventoryService);
+  const bill = await billing.create({
+    patientId: mine.id,
+    items: [{ description: "Synthetic", amount: 10 }],
+  });
+  const item = await inventory.create({ name: randomUUID(), stock: 1 });
+  async function oneWinner(run) {
+    const results = await Promise.allSettled([run(), run()]);
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   }
-  await oneWinner(()=>billing.recordPayment(bill.id,10,doc.userId))
-  assert.equal(await db.payment.count({where:{billId:bill.id}}),1)
-  await oneWinner(()=>inventory.updateStock(item.id,-1))
-  assert.equal((await inventory.findOne(item.id)).stock,0)
-  const pharmacy=app.get(require('./dist/pharmacy').PharmacyController)
-  const staff={user:{id:doc.userId,role:'PHARMACIST'}}
-  const episode=await db.visit.create({data:{patientId:mine.id,doctorId:doc.id,status:'CONSULTED'}})
-  const order=await pharmacy.prescribe({visitId:episode.id,itemId:item.id,directions:'Synthetic',quantity:3},{user:{id:doc.userId,role:'DOCTOR'}})
-  const batch=await pharmacy.receive({itemId:item.id,lot:'T',quantity:4,expiry:'2099-01-01'},staff)
-  const fill=quantity=>pharmacy.dispense({batchId:batch.id,prescriptionId:order.id,quantity},staff)
-  await fill(1)
-  await assert.rejects(fill(3))
-  assert.equal((await inventory.findOne(item.id)).stock,3)
-  assert.equal((await db.batch.findUniqueOrThrow({where:{id:batch.id}})).quantity,3)
-  assert.equal((await db.prescription.findUniqueOrThrow({where:{id:order.id}})).remaining,2)
-  const ops=app.get(require('./dist/operations').OperationsController)
-  const shift={userId:doc.userId,department:'Test',starts:'2020-01-01T09:00:00Z',ends:'2020-01-01T17:00:00Z'}
-  await ops.shift(shift)
-  await assert.rejects(ops.shift(shift))
-  const pending=await billing.create({patientId:other.id,items:[{description:'Test',amount:50}]})
-  const claim=await ops.claim({billId:pending.id,reference:randomUUID(),insurer:'Test'})
-  await assert.rejects(ops.decide(claim.id,{status:'APPROVED'}))
-  await ops.decide(claim.id,{status:'SUBMITTED'})
-  await ops.decide(claim.id,{status:'APPROVED'})
-  assert.equal((await billing.findOne(pending.id)).status,'PENDING')
-  const purchase=await ops.order({supplier:'Test',itemId:item.id,quantity:3})
-  await ops.advance(purchase.id,{status:'ORDERED'})
-  await ops.advance(purchase.id,{status:'RECEIVED'})
-  const slot=new Date(Date.now()+600000)
-  await oneWinner(()=>db.appointment.create({data:{doctorId:doc.id,patientId:mine.id,date:slot}}))
-  const booking=await db.appointment.findFirstOrThrow({where:{doctorId:doc.id,date:slot}})
-  const occupied=await db.appointment.findFirstOrThrow({where:{doctorId:doc.id,id:{not:booking.id}}})
-  const move=date=>fetch(base+'/appointments/'+booking.id+'/reschedule',{method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({date})})
-  const base=await app.getUrl()
-  assert.equal((await move(occupied.date)).status,409)
-  assert.deepEqual((await db.appointment.findUnique({where:{id:booking.id}})).date,slot)
-  assert.equal((await move(new Date(+slot+3600000))).status,200)
-  const {Summary}=require('./dist/access')
-  const summary=app.get(Summary)
-  assert.ok((await summary.operations()).some(row=>row.category==='Visits'))
-  assert.equal((await summary.forecast()).length,7)
-  const user=await db.user.create({data:{name:'Patient',email:randomUUID()+'@example.org',role:'PATIENT',passwordHash:await bcrypt.hash(password,4)}})
-  await summary.link({patientId:mine.id,userId:user.id})
-  await summary.contact({user},{contact:'12345'})
-  assert.equal((await summary.details({user}))[0].contact,'12345')
-  assert.equal((await summary.medicines({user})).length,1)
-  assert.equal((await summary.receipts({user})).length,1)
-  await assert.rejects(summary.book({user},{doctorId:doc.id,date:'2000-01-01T12:30:00Z'}))
-  const appointment=await summary.book({user},{doctorId:doc.id,date:'2099-01-01T12:30:00Z'})
-  assert.equal((await db.appointment.findUniqueOrThrow({where:{id:appointment.id}})).patientId,mine.id)
-  const reviewed=await db.visitEvent.findFirstOrThrow({where:{visitId:visit.id,kind:'LAB_REVIEW'}})
-  const visits=app.get(require('./dist/visits').VisitsController)
-  assert.deepEqual(await summary.reports({user}),[])
-  await assert.rejects(visits.release({user},reviewed.id,{summary:'Invalid'}))
-  await visits.release({user:{role:'DOCTOR',id:doc.userId}},reviewed.id,{summary:'Patient copy'})
-  assert.equal((await summary.reports({user}))[0].summary,'Patient copy')
-  assert.equal((await summary.reports({user:{id:other.id}})).length,0)
-  assert.ok((await summary.reminders({user})).some(a=>a.id===booking.id))
-  const exported=await summary.demographics({user})
-  assert.equal(exported.resourceType,'Patient')
-  assert.equal(exported.id,mine.id)
-  assert.equal(exported.telecom[0].value,'12345')
-  assert.equal(exported.birthDate,undefined)
-  await assert.rejects(summary.demographics({user:{id:other.id}}))
-  await assert.rejects(summary.book({user},{doctorId:doc.id,date:'2099-01-01T12:45:00Z'}))
-  await summary.book({user},{doctorId:doc.id,date:'2099-01-01T13:00:00Z'})
-  const patients=app.get(require('./dist/patients/patients.service').PatientsService)
-  const registration={name:randomUUID(),birthDate:'2001-04-05',gender:'F',contact:'1234'}
-  const registered=await patients.create({...registration})
-  await assert.rejects(patients.create({...registration}))
-  const found=await patients.findAll(undefined,0,100,String(registered.recordNumber))
-  assert.ok(found.some(r=>r.id===registered.id&&r.birthDate==='2001-04-05'))
-  const portal=await summary.portal({user})
-  assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
-  assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'SUCCESS AppointmentsController.reschedule'}}),1)
-  assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'FAILED AppointmentsController.reschedule'}}),1)
-  const receipt=await db.payment.findFirstOrThrow({where:{billId:bill.id}})
-  await oneWinner(()=>billing.reverse(receipt.id,'Synthetic correction',doc.userId))
-  assert.equal((await billing.findOne(bill.id)).paidAmount.toString(),'0')
-  assert.equal(await db.payment.count({where:{billId:bill.id}}),2)
-  assert.ok((await summary.cashbook()).some(row=>row.entries===2&&Number(row.net)===0))
+  await oneWinner(() => billing.recordPayment(bill.id, 10, doc.userId));
+  assert.equal(await db.payment.count({ where: { billId: bill.id } }), 1);
+  await oneWinner(() => inventory.updateStock(item.id, -1));
+  assert.equal((await inventory.findOne(item.id)).stock, 0);
+  const pharmacy = app.get(require("./dist/pharmacy").PharmacyController);
+  const staff = { user: { id: doc.userId, role: "PHARMACIST" } };
+  const episode = await db.visit.create({
+    data: { patientId: mine.id, doctorId: doc.id, status: "CONSULTED" },
+  });
+  const order = await pharmacy.prescribe(
+    {
+      visitId: episode.id,
+      itemId: item.id,
+      directions: "Synthetic",
+      quantity: 3,
+    },
+    { user: { id: doc.userId, role: "DOCTOR" } },
+  );
+  const batch = await pharmacy.receive(
+    { itemId: item.id, lot: "T", quantity: 4, expiry: "2099-01-01" },
+    staff,
+  );
+  const fill = (quantity) =>
+    pharmacy.dispense(
+      { batchId: batch.id, prescriptionId: order.id, quantity },
+      staff,
+    );
+  await fill(1);
+  await assert.rejects(fill(3));
+  assert.equal((await inventory.findOne(item.id)).stock, 3);
+  assert.equal(
+    (await db.batch.findUniqueOrThrow({ where: { id: batch.id } })).quantity,
+    3,
+  );
+  assert.equal(
+    (await db.prescription.findUniqueOrThrow({ where: { id: order.id } }))
+      .remaining,
+    2,
+  );
+  const ops = app.get(require("./dist/operations").OperationsController);
+  const shift = {
+    userId: doc.userId,
+    department: "Test",
+    starts: "2020-01-01T09:00:00Z",
+    ends: "2020-01-01T17:00:00Z",
+  };
+  await ops.shift(shift);
+  await assert.rejects(ops.shift(shift));
+  const pending = await billing.create({
+    patientId: other.id,
+    items: [{ description: "Test", amount: 50 }],
+  });
+  const claim = await ops.claim({
+    billId: pending.id,
+    reference: randomUUID(),
+    insurer: "Test",
+  });
+  await assert.rejects(ops.decide(claim.id, { status: "APPROVED" }));
+  await ops.decide(claim.id, { status: "SUBMITTED" });
+  await ops.decide(claim.id, { status: "APPROVED" });
+  assert.equal((await billing.findOne(pending.id)).status, "PENDING");
+  const purchase = await ops.order({
+    supplier: "Test",
+    itemId: item.id,
+    quantity: 3,
+  });
+  await ops.advance(purchase.id, { status: "ORDERED" });
+  await ops.advance(purchase.id, { status: "RECEIVED" });
+  const slot = new Date(Date.now() + 600000);
+  await oneWinner(() =>
+    db.appointment.create({
+      data: { doctorId: doc.id, patientId: mine.id, date: slot },
+    }),
+  );
+  const booking = await db.appointment.findFirstOrThrow({
+    where: { doctorId: doc.id, date: slot },
+  });
+  const occupied = await db.appointment.findFirstOrThrow({
+    where: { doctorId: doc.id, id: { not: booking.id } },
+  });
+  const move = (date) =>
+    fetch(base + "/appointments/" + booking.id + "/reschedule", {
+      method: "PATCH",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ date }),
+    });
+  const base = await app.getUrl();
+  assert.equal((await move(occupied.date)).status, 409);
+  assert.deepEqual(
+    (await db.appointment.findUnique({ where: { id: booking.id } })).date,
+    slot,
+  );
+  assert.equal((await move(new Date(+slot + 3600000))).status, 200);
+  const { Summary } = require("./dist/access");
+  const summary = app.get(Summary);
+  assert.ok(
+    (await summary.operations()).some((row) => row.category === "Visits"),
+  );
+  assert.equal((await summary.forecast()).length, 7);
+  const user = await db.user.create({
+    data: {
+      name: "Patient",
+      email: randomUUID() + "@example.org",
+      role: "PATIENT",
+      passwordHash: await bcrypt.hash(password, 4),
+    },
+  });
+  await summary.link({ patientId: mine.id, userId: user.id });
+  await summary.contact({ user }, { contact: "12345" });
+  assert.equal((await summary.details({ user }))[0].contact, "12345");
+  assert.equal((await summary.medicines({ user })).length, 1);
+  assert.equal((await summary.receipts({ user })).length, 1);
+  await assert.rejects(
+    summary.book({ user }, { doctorId: doc.id, date: "2000-01-01T12:30:00Z" }),
+  );
+  const appointment = await summary.book(
+    { user },
+    { doctorId: doc.id, date: "2099-01-01T12:30:00Z" },
+  );
+  assert.equal(
+    (await db.appointment.findUniqueOrThrow({ where: { id: appointment.id } }))
+      .patientId,
+    mine.id,
+  );
+  const reviewed = await db.visitEvent.findFirstOrThrow({
+    where: { visitId: visit.id, kind: "LAB_REVIEW" },
+  });
+  const visits = app.get(require("./dist/visits").VisitsController);
+  assert.deepEqual(await summary.reports({ user }), []);
+  await assert.rejects(
+    visits.release({ user }, reviewed.id, { summary: "Invalid" }),
+  );
+  await visits.release(
+    { user: { role: "DOCTOR", id: doc.userId } },
+    reviewed.id,
+    { summary: "Patient copy" },
+  );
+  assert.equal((await summary.reports({ user }))[0].summary, "Patient copy");
+  assert.equal((await summary.reports({ user: { id: other.id } })).length, 0);
+  assert.ok(
+    (await summary.reminders({ user })).some((a) => a.id === booking.id),
+  );
+  const exported = await summary.demographics({ user });
+  assert.equal(exported.resourceType, "Patient");
+  assert.equal(exported.id, mine.id);
+  assert.equal(exported.telecom[0].value, "12345");
+  assert.equal(exported.birthDate, undefined);
+  await assert.rejects(summary.demographics({ user: { id: other.id } }));
+  await assert.rejects(
+    summary.book({ user }, { doctorId: doc.id, date: "2099-01-01T12:45:00Z" }),
+  );
+  await summary.book(
+    { user },
+    { doctorId: doc.id, date: "2099-01-01T13:00:00Z" },
+  );
+  const patients = app.get(
+    require("./dist/patients/patients.service").PatientsService,
+  );
+  const registration = {
+    name: randomUUID(),
+    birthDate: "2001-04-05",
+    gender: "F",
+    contact: "1234",
+  };
+  const registered = await patients.create({ ...registration });
+  await assert.rejects(patients.create({ ...registration }));
+  const found = await patients.findAll(
+    undefined,
+    0,
+    100,
+    String(registered.recordNumber),
+  );
+  assert.ok(
+    found.some((r) => r.id === registered.id && r.birthDate === "2001-04-05"),
+  );
+  const portal = await summary.portal({ user });
+  assert.equal(portal.filter((entry) => entry.type === "Invoice").length, 1);
+  assert.equal(
+    await db.auditLog.count({
+      where: {
+        userId: doc.userId,
+        targetId: booking.id,
+        action: "SUCCESS AppointmentsController.reschedule",
+      },
+    }),
+    1,
+  );
+  assert.equal(
+    await db.auditLog.count({
+      where: {
+        userId: doc.userId,
+        targetId: booking.id,
+        action: "FAILED AppointmentsController.reschedule",
+      },
+    }),
+    1,
+  );
+  const receipt = await db.payment.findFirstOrThrow({
+    where: { billId: bill.id },
+  });
+  await oneWinner(() =>
+    billing.reverse(receipt.id, "Synthetic correction", doc.userId),
+  );
+  assert.equal((await billing.findOne(bill.id)).paidAmount.toString(), "0");
+  assert.equal(await db.payment.count({ where: { billId: bill.id } }), 2);
+  assert.ok(
+    (await summary.cashbook()).some(
+      (row) => row.entries === 2 && Number(row.net) === 0,
+    ),
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

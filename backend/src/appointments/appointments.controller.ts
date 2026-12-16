@@ -45,7 +45,11 @@ export class AppointmentsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() input: D.MoveBooking,
   ) {
-    return this.appointmentsService.move(id, new Date(input.date),input.duration);
+    return this.appointmentsService.move(
+      id,
+      new Date(input.date),
+      input.duration,
+    );
   }
 
   @Patch(":id/status")

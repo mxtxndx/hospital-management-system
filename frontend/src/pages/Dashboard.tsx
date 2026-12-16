@@ -24,17 +24,27 @@ const forms: Record<string, string[]> = {
   "dashboard/operations": [],
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
-  "operations/claims":["billId","insurer","reference"],"operations/shifts":["userId","department","starts","ends"],"operations/purchases":["itemId","supplier","quantity"],
-  "dashboard/portal":["doctorId","date"],"dashboard/contact":["contact"],
-  "visits/beds":["ward","room","code"],
+  "operations/claims": ["billId", "insurer", "reference"],
+  "operations/shifts": ["userId", "department", "starts", "ends"],
+  "operations/purchases": ["itemId", "supplier", "quantity"],
+  "dashboard/portal": ["doctorId", "date"],
+  "dashboard/contact": ["contact"],
+  "visits/beds": ["ward", "room", "code"],
   visits: ["patientId", "doctorId"],
-  patients: ["name","birthDate", "age", "gender", "contact","emergencyContact"],
+  patients: [
+    "name",
+    "birthDate",
+    "age",
+    "gender",
+    "contact",
+    "emergencyContact",
+  ],
   doctors: ["userId", "specialization"],
   appointments: ["patientId", "doctorId", "date"],
   "medical-records": ["patientId", "doctorId", "diagnosis", "prescription"],
-  "pharmacy/batches":["itemId","lot","expiry","quantity"],
- "pharmacy/prescriptions":["visitId","itemId","quantity","directions"],
- "pharmacy/dispensing":["prescriptionId","batchId","quantity"],
+  "pharmacy/batches": ["itemId", "lot", "expiry", "quantity"],
+  "pharmacy/prescriptions": ["visitId", "itemId", "quantity", "directions"],
+  "pharmacy/dispensing": ["prescriptionId", "batchId", "quantity"],
   inventory: ["name", "stock", "lowStockAlert"],
   billing: ["patientId", "description", "amount"],
   users: ["name", "email", "password", "role"],
@@ -46,8 +56,12 @@ const label = (key: string) =>
     .replace(/([A-Z])/g, " $1")
     .replace(/[-/]/g, " ");
 const types: Record<string, string> = {
- birthDate:"date",
-  starts:"datetime-local",ends:"datetime-local",expiry:"date",quantity:"number",age: "number",
+  birthDate: "date",
+  starts: "datetime-local",
+  ends: "datetime-local",
+  expiry: "date",
+  quantity: "number",
+  age: "number",
   stock: "number",
   amount: "number",
   lowStockAlert: "number",
@@ -63,7 +77,7 @@ function View() {
   const role = JSON.parse(localStorage.getItem("user") || "{}").role;
   const admin = role === "ADMIN";
   const [data, setData] = useState<any>(null);
-  const [beds,setBeds]=useState<any[]>([])
+  const [beds, setBeds] = useState<any[]>([]);
   const [options, setOptions] = useState<Record<string, any[]>>({});
   const [error, setError] = useState("");
   const [revision, reload] = useState(0);
@@ -72,12 +86,27 @@ function View() {
   const [offset, setOffset] = useState(0);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
-  const fields = page==="visits/beds"&&!admin?[]:["LAB","RADIOLOGY","NURSE"].includes(role)||role==="PHARMACIST"&&page==="pharmacy/prescriptions"?[]:forms[page] || [];
+  const fields =
+    page === "visits/beds" && !admin
+      ? []
+      : ["LAB", "RADIOLOGY", "NURSE"].includes(role) ||
+          (role === "PHARMACIST" && page === "pharmacy/prescriptions")
+        ? []
+        : forms[page] || [];
   useEffect(() => {
     let live = true;
     setData(null);
     setError("");
-    if(page==='visits'&&['ADMIN','DOCTOR'].includes(role))api.get('/visits/beds').then(r=>{if(live)setBeds(r.data.filter((b:any)=>b.status==='Available'))}).catch(()=>{if(live)setError('Cannot load bed catalogue')})
+    if (page === "visits" && ["ADMIN", "DOCTOR"].includes(role))
+      api
+        .get("/visits/beds")
+        .then((r) => {
+          if (live)
+            setBeds(r.data.filter((b: any) => b.status === "Available"));
+        })
+        .catch(() => {
+          if (live) setError("Cannot load bed catalogue");
+        });
     const requests = fields.filter((f) => f.endsWith("Id"));
     Promise.all([
       api.get("/" + page, {
@@ -85,12 +114,21 @@ function View() {
           page === "patients" ? { skip: offset, take: 25, search } : undefined,
       }),
       ...requests.map((f) =>
-        api.get(page==="dashboard/portal"?"/dashboard/directory":(f==="billId"?"/operations/":f==="itemId"||page.startsWith("pharmacy/")?"/pharmacy/":"/") + (f==="batchId"?"batches":f.replace("Id", "s")), {
-          params: {
-            take: 100,
-            search: f === "patientId" ? patientSearch : undefined,
+        api.get(
+          page === "dashboard/portal"
+            ? "/dashboard/directory"
+            : (f === "billId"
+                ? "/operations/"
+                : f === "itemId" || page.startsWith("pharmacy/")
+                  ? "/pharmacy/"
+                  : "/") + (f === "batchId" ? "batches" : f.replace("Id", "s")),
+          {
+            params: {
+              take: 100,
+              search: f === "patientId" ? patientSearch : undefined,
+            },
           },
-        }),
+        ),
       ),
     ])
       .then(([res, ...refs]) => {
@@ -112,7 +150,13 @@ function View() {
     };
   }, [page, revision, offset, search, patientSearch]);
   async function save(form: HTMLFormElement, url: string, patch = false) {
-    if(url.endsWith("/reverse")&&!confirm("Reverse this entire payment in the ledger? This does not issue an external refund."))return
+    if (
+      url.endsWith("/reverse") &&
+      !confirm(
+        "Reverse this entire payment in the ledger? This does not issue an external refund.",
+      )
+    )
+      return;
     if (
       page === "dashboard/links" &&
       !window.confirm(
@@ -123,19 +167,31 @@ function View() {
     setBusy(true);
     setError("");
     const body: any = Object.fromEntries(new FormData(form));
-    if(page==="patients"){if(!body.birthDate)delete body.birthDate; if(body.birthDate||body.age==="")delete body.age}
+    if (page === "patients") {
+      if (!body.birthDate) delete body.birthDate;
+      if (body.birthDate || body.age === "") delete body.age;
+    }
     for (const k in body)
       if (types[k] === "number" || k === "quantity") body[k] = Number(body[k]);
-    if(page==='visits'){
-      const observations:Record<string,number>={}
-      for(const k of ['temperatureC','pulseBpm','systolicMmHg','diastolicMmHg','weightKg']){
-        if(body[k])observations[k]=Number(body[k])
-        delete body[k]
+    if (page === "visits") {
+      const observations: Record<string, number> = {};
+      for (const k of [
+        "temperatureC",
+        "pulseBpm",
+        "systolicMmHg",
+        "diastolicMmHg",
+        "weightKg",
+      ]) {
+        if (body[k]) observations[k] = Number(body[k]);
+        delete body[k];
       }
-      if(Object.keys(observations).length)body.observations=observations
+      if (Object.keys(observations).length) body.observations = observations;
     }
-    if(body.starts&&body.ends){body.starts=new Date(body.starts).toISOString();body.ends=new Date(body.ends).toISOString()}
-    if(body.reference==="")delete body.reference
+    if (body.starts && body.ends) {
+      body.starts = new Date(body.starts).toISOString();
+      body.ends = new Date(body.ends).toISOString();
+    }
+    if (body.reference === "") delete body.reference;
     if (body.date) body.date = new Date(body.date).toISOString();
     if (page === "billing" && !patch) {
       body.items = [{ description: body.description, amount: body.amount }];
@@ -151,8 +207,11 @@ function View() {
       setEditing(null);
       form.reset();
       reload((x) => x + 1);
-    } catch (e:any) {
-      if(e.response?.status===409){setError(e.response.data.message);return}
+    } catch (e: any) {
+      if (e.response?.status === 409) {
+        setError(e.response.data.message);
+        return;
+      }
       setError("Unable to save. Check the values and refresh before retrying.");
     } finally {
       setBusy(false);
@@ -171,35 +230,84 @@ function View() {
         "userId",
       ].includes(k),
   );
-  const next:Record<string,string[]>={DRAFT:["SUBMITTED"],SUBMITTED:["APPROVED","REJECTED"],REQUESTED:["ORDERED","CANCELLED"],ORDERED:["RECEIVED"]}
-  const action = page==="billing/receipts"&&admin?"reverse":["operations/claims","operations/purchases"].includes(page)?"status":
-    page === "appointments"
-      ? "status"
-      : page === "billing"
-        ? "payment"
-        : page === "inventory"
-          ? "stock"
-          : "";
+  const next: Record<string, string[]> = {
+    DRAFT: ["SUBMITTED"],
+    SUBMITTED: ["APPROVED", "REJECTED"],
+    REQUESTED: ["ORDERED", "CANCELLED"],
+    ORDERED: ["RECEIVED"],
+  };
+  const action =
+    page === "billing/receipts" && admin
+      ? "reverse"
+      : ["operations/claims", "operations/purchases"].includes(page)
+        ? "status"
+        : page === "appointments"
+          ? "status"
+          : page === "billing"
+            ? "payment"
+            : page === "inventory"
+              ? "stock"
+              : "";
   return (
     <Stack spacing={6} py={6}>
-
-      <Heading textTransform="capitalize">{page==="dashboard"?"Hospital overview":label(page.split("/").pop()!)}</Heading>
-      {["dashboard/cashbook","dashboard/operations","dashboard/reports","dashboard/receipts","dashboard/medicines"].includes(page) && (
+      <Heading textTransform="capitalize">
+        {role === "LAB"
+          ? "Lab worklist"
+          : role === "RADIOLOGY"
+            ? "Imaging worklist"
+            : page === "dashboard"
+              ? "Hospital overview"
+              : label(page.split("/").pop()!)}
+      </Heading>
+      {[
+        "dashboard/cashbook",
+        "dashboard/operations",
+        "dashboard/reports",
+        "dashboard/receipts",
+        "dashboard/medicines",
+      ].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
       )}
-      {page==='dashboard/cashbook'&&<Text>Net collections by UTC day, cashier and payment method. Reversals are recorded on their posting day.</Text>}
-      {["dashboard/cashbook","dashboard/operations","dashboard/forecast"].includes(page)&&rows.length>0&&<Button onClick={()=>{
-        const escapeCell=(v:unknown)=>{
-          const text=String(v??'')
-          return '"'+(/^[\s]*[=+@-]/.test(text)&&!/^[-]?[0-9.]+$/.test(text)?"'":"")+text.split('"').join('""')+'"'
-        }
-        const csv=[cols,...rows.map(row=>cols.map(k=>row[k]))].map(row=>row.map(escapeCell).join(',')).join('\r\n')
-        const anchor=document.createElement('a')
-        anchor.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
-        anchor.download=page.split('/').pop()+'.csv'
-        anchor.click()
-        setTimeout(()=>URL.revokeObjectURL(anchor.href),1000)
-      }}>Export CSV</Button>}
+      {page === "dashboard/cashbook" && (
+        <Text>
+          Net collections by UTC day, cashier and payment method. Reversals are
+          recorded on their posting day.
+        </Text>
+      )}
+      {[
+        "dashboard/cashbook",
+        "dashboard/operations",
+        "dashboard/forecast",
+      ].includes(page) &&
+        rows.length > 0 && (
+          <Button
+            onClick={() => {
+              const escapeCell = (v: unknown) => {
+                const text = String(v ?? "");
+                return (
+                  '"' +
+                  (/^[\s]*[=+@-]/.test(text) && !/^[-]?[0-9.]+$/.test(text)
+                    ? "'"
+                    : "") +
+                  text.split('"').join('""') +
+                  '"'
+                );
+              };
+              const csv = [cols, ...rows.map((row) => cols.map((k) => row[k]))]
+                .map((row) => row.map(escapeCell).join(","))
+                .join("\r\n");
+              const anchor = document.createElement("a");
+              anchor.href = URL.createObjectURL(
+                new Blob([csv], { type: "text/csv;charset=utf-8" }),
+              );
+              anchor.download = page.split("/").pop() + ".csv";
+              anchor.click();
+              setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+            }}
+          >
+            Export CSV
+          </Button>
+        )}
       {page === "dashboard/forecast" && (
         <Text>
           Daily visits based on the previous four matching weekdays in UTC.
@@ -207,16 +315,28 @@ function View() {
           demand.
         </Text>
       )}
-      {page==='dashboard/portal'&&<Button onClick={async()=>{
-       try{
-        const {data}=await api.get('/dashboard/demographics')
-        const download=document.createElement('a')
-        download.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/fhir+json'}))
-        download.download='patient.fhir.json'
-        download.click()
-        setTimeout(()=>URL.revokeObjectURL(download.href),1000)
-       }catch{setError('Cannot download linked patient details')}
-      }}>Download my details (FHIR R4)</Button>}
+      {page === "dashboard/portal" && (
+        <Button
+          onClick={async () => {
+            try {
+              const { data } = await api.get("/dashboard/demographics");
+              const download = document.createElement("a");
+              download.href = URL.createObjectURL(
+                new Blob([JSON.stringify(data, null, 2)], {
+                  type: "application/fhir+json",
+                }),
+              );
+              download.download = "patient.fhir.json";
+              download.click();
+              setTimeout(() => URL.revokeObjectURL(download.href), 1000);
+            } catch {
+              setError("Cannot download linked patient details");
+            }
+          }}
+        >
+          Download my details (FHIR R4)
+        </Button>
+      )}
       {error && (
         <Text role="alert" color="red.600">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>
@@ -263,22 +383,32 @@ function View() {
             <SimpleGrid minChildWidth="175px" spacing={3} alignItems="end">
               {fields.map((f) => (
                 <label key={f} style={{ textTransform: "capitalize" }}>
-                  {f==="age"?"Age if DOB unknown":label(f)}
+                  {f === "age" ? "Age if DOB unknown" : label(f)}
                   {options[f] ? (
                     <Select required name={f} placeholder="Choose">
                       {options[f]
-                        .filter(
-                          (o) =>
-                            f==="batchId"?o.state!=="Expired"&&o.quantity>0:f==="prescriptionId"?o.remaining>0:page==="operations/shifts"?o.role!=="PATIENT":f !== "userId" ||
-                            o.role ===
-                              (page === "dashboard/links"
-                                ? "PATIENT"
-                                : "DOCTOR"),
+                        .filter((o) =>
+                          f === "batchId"
+                            ? o.state !== "Expired" && o.quantity > 0
+                            : f === "prescriptionId"
+                              ? o.remaining > 0
+                              : page === "operations/shifts"
+                                ? o.role !== "PATIENT"
+                                : f !== "userId" ||
+                                  o.role ===
+                                    (page === "dashboard/links"
+                                      ? "PATIENT"
+                                      : "DOCTOR"),
                         )
                         .map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.name || o.user?.name}{" "}
-                            {o.contact || o.specialization || o.email || o.directions || o.expiry} {o.remaining??o.quantity}
+                            {o.contact ||
+                              o.specialization ||
+                              o.email ||
+                              o.directions ||
+                              o.expiry}{" "}
+                            {o.remaining ?? o.quantity}
                           </option>
                         ))}
                     </Select>
@@ -287,7 +417,11 @@ function View() {
                       {[
                         "DOCTOR",
                         "RECEPTIONIST",
-                        "CASHIER","LAB","RADIOLOGY","NURSE","PHARMACIST",
+                        "CASHIER",
+                        "LAB",
+                        "RADIOLOGY",
+                        "NURSE",
+                        "PHARMACIST",
                         "ADMIN",
                         "PATIENT",
                       ].map((r) => (
@@ -296,7 +430,12 @@ function View() {
                     </Select>
                   ) : (
                     <Input
-                      required={!(page==="patients"&&["birthDate","age","emergencyContact"].includes(f))}
+                      required={
+                        !(
+                          page === "patients" &&
+                          ["birthDate", "age", "emergencyContact"].includes(f)
+                        )
+                      }
                       name={f}
                       defaultValue={editing?.[f]}
                       type={types[f] || "text"}
@@ -306,7 +445,13 @@ function View() {
                 </label>
               ))}
               <Button type="submit" colorScheme="teal" isDisabled={busy}>
-                {editing ? "Save changes" : page==="dashboard/portal"?"Book appointment":page==="dashboard/contact"?"Update contact":"Create"}
+                {editing
+                  ? "Save changes"
+                  : page === "dashboard/portal"
+                    ? "Book appointment"
+                    : page === "dashboard/contact"
+                      ? "Update contact"
+                      : "Create"}
               </Button>
             </SimpleGrid>
             {editing && (
@@ -333,49 +478,121 @@ function View() {
             </Heading>
             {v.events?.map((event: any) => (
               <Box key={event.id}>
-                {new Date(event.createdAt).toLocaleString()} · {event.kind} — {event.note} {Object.entries(event.observations||{}).map(([k,v])=>label(k)+' '+v).join(' · ')}
-                {role==='DOCTOR'&&['LAB_REVIEW','IMAGING_REVIEW'].includes(event.kind)&&(event.report?<Text>Summary released</Text>:<form onSubmit={e=>{
-                e.preventDefault()
-                if(confirm('Share this summary with the linked patient?'))save(e.currentTarget,'/visits/'+event.id+'/release')
-                }}><Input required name="summary" placeholder="Patient-facing summary"/><Button type="submit" isDisabled={busy}>Release summary</Button></form>)}
+                {new Date(event.createdAt).toLocaleString()} · {event.kind} —{" "}
+                {event.note}{" "}
+                {Object.entries(event.observations || {})
+                  .map(([k, v]) => label(k) + " " + v)
+                  .join(" · ")}
+                {role === "DOCTOR" &&
+                  ["LAB_REVIEW", "IMAGING_REVIEW"].includes(event.kind) &&
+                  (event.report ? (
+                    <Text>Summary released</Text>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (
+                          confirm("Share this summary with the linked patient?")
+                        )
+                          save(
+                            e.currentTarget,
+                            "/visits/" + event.id + "/release",
+                          );
+                      }}
+                    >
+                      <Input
+                        required
+                        name="summary"
+                        placeholder="Patient-facing summary"
+                      />
+                      <Button type="submit" isDisabled={busy}>
+                        Release summary
+                      </Button>
+                    </form>
+                  ))}
               </Box>
             ))}
-            {role !== "RECEPTIONIST" && !(role==="DOCTOR"&&["LAB_PENDING","LAB_VERIFY","IMAGING_PENDING","IMAGING_VERIFY"].includes(v.status)) && (role!=="NURSE"||["WAITING","INPATIENT"].includes(v.status)) && v.status !== "CLOSED" && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  save(e.currentTarget, "/visits/" + v.id + "/event", true);
-                }}
-              >
-                <Select name="kind">
-                  {Object.entries({
-                    ADMIT: "CONSULTED",
-                    WARD_ROUND: "INPATIENT",
-                    TRANSFER: "INPATIENT",
-                    DISCHARGE: "INPATIENT",
-                    LAB_ORDER: "CONSULTED",
-                    LAB_RESULT: "LAB_PENDING",LAB_VERIFY:"LAB_VERIFY",
-                    LAB_REVIEW: "LAB_REVIEW",
-                    IMAGING_ORDER: "CONSULTED",
-                    IMAGING_REPORT: "IMAGING_PENDING",IMAGING_VERIFY:"IMAGING_VERIFY",
-                    IMAGING_REVIEW: "IMAGING_REVIEW",
-                    TRIAGE: "WAITING",
-                    CONSULT: "TRIAGED",
-                    CLOSE: "CONSULTED",
-                  })
-                    .filter(([kind,status]) => status===v.status&&(role!=="NURSE"||["TRIAGE","WARD_ROUND"].includes(kind)))
-                    .map(([kind]) => (
-                      <option key={kind}>{kind}</option>
-                    ))}
-                </Select>
-                {["CONSULTED","INPATIENT"].includes(v.status)&&<Select name="bed" placeholder="Select a bed for admission or transfer">{beds.map(b=><option key={b.id} value={b.code}>{b.ward} / {b.room} · {b.code}</option>)}</Select>}
-                {['WAITING','INPATIENT'].includes(v.status)&&<SimpleGrid minChildWidth="125px" spacing={2}>{Object.entries({temperatureC:'Temp (°C)',pulseBpm:'Pulse (bpm)',systolicMmHg:'Systolic (mmHg)',diastolicMmHg:'Diastolic (mmHg)',weightKg:'Weight (kg)'}).map(([k,title])=><label key={k}>{title}<Input type="number" step="any" name={k}/></label>)}</SimpleGrid>}
-                <Input required name="note" placeholder="Visit note" />
-                <Button type="submit" isDisabled={busy}>
-                  Record
-                </Button>
-              </form>
-            )}
+            {role !== "RECEPTIONIST" &&
+              !(
+                role === "DOCTOR" &&
+                [
+                  "LAB_PENDING",
+                  "LAB_VERIFY",
+                  "IMAGING_PENDING",
+                  "IMAGING_VERIFY",
+                ].includes(v.status)
+              ) &&
+              (role !== "NURSE" ||
+                ["WAITING", "INPATIENT"].includes(v.status)) &&
+              v.status !== "CLOSED" && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    save(e.currentTarget, "/visits/" + v.id + "/event", true);
+                  }}
+                >
+                  <Select name="kind">
+                    {Object.entries({
+                      ADMIT: "CONSULTED",
+                      WARD_ROUND: "INPATIENT",
+                      TRANSFER: "INPATIENT",
+                      DISCHARGE: "INPATIENT",
+                      LAB_ORDER: "CONSULTED",
+                      LAB_RESULT: "LAB_PENDING",
+                      LAB_VERIFY: "LAB_VERIFY",
+                      LAB_REVIEW: "LAB_REVIEW",
+                      IMAGING_ORDER: "CONSULTED",
+                      IMAGING_REPORT: "IMAGING_PENDING",
+                      IMAGING_VERIFY: "IMAGING_VERIFY",
+                      IMAGING_REVIEW: "IMAGING_REVIEW",
+                      TRIAGE: "WAITING",
+                      CONSULT: "TRIAGED",
+                      CLOSE: "CONSULTED",
+                    })
+                      .filter(
+                        ([kind, status]) =>
+                          status === v.status &&
+                          (role !== "NURSE" ||
+                            ["TRIAGE", "WARD_ROUND"].includes(kind)),
+                      )
+                      .map(([kind]) => (
+                        <option key={kind}>{kind}</option>
+                      ))}
+                  </Select>
+                  {["CONSULTED", "INPATIENT"].includes(v.status) && (
+                    <Select
+                      name="bed"
+                      placeholder="Select a bed for admission or transfer"
+                    >
+                      {beds.map((b) => (
+                        <option key={b.id} value={b.code}>
+                          {b.ward} / {b.room} · {b.code}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                  {["WAITING", "INPATIENT"].includes(v.status) && (
+                    <SimpleGrid minChildWidth="125px" spacing={2}>
+                      {Object.entries({
+                        temperatureC: "Temp (°C)",
+                        pulseBpm: "Pulse (bpm)",
+                        systolicMmHg: "Systolic (mmHg)",
+                        diastolicMmHg: "Diastolic (mmHg)",
+                        weightKg: "Weight (kg)",
+                      }).map(([k, title]) => (
+                        <label key={k}>
+                          {title}
+                          <Input type="number" step="any" name={k} />
+                        </label>
+                      ))}
+                    </SimpleGrid>
+                  )}
+                  <Input required name="note" placeholder="Visit note" />
+                  <Button type="submit" isDisabled={busy}>
+                    Record
+                  </Button>
+                </form>
+              )}
           </Box>
         ))}
       {page !== "visits" && Array.isArray(data) && (
@@ -387,13 +604,13 @@ function View() {
                 {cols.map((k) => (
                   <Th key={k}>{label(k)}</Th>
                 ))}
-                {page==="users"&&<Th>Sessions</Th>}
+                {page === "users" && <Th>Sessions</Th>}
                 {action && <Th>Update</Th>}
               </Tr>
             </Thead>
             <Tbody>
               {rows.map((r) => (
-                <Tr key={r.id}>
+                <Tr key={r.id || r.receipt || JSON.stringify(r)}>
                   {page === "patients" && role !== "DOCTOR" && (
                     <Td>
                       <Button onClick={() => setEditing(r)}>Edit</Button>
@@ -401,48 +618,107 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
-                      {(["date","starts","ends","createdAt"].includes(k)&&r[k])?new Date(r[k]).toLocaleString():r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
+                      {["date", "starts", "ends", "createdAt"].includes(k) &&
+                      r[k]
+                        ? new Date(r[k]).toLocaleString()
+                        : r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
                     </Td>
                   ))}
-                  {page==="users"&&<Td><Button onClick={async()=>{
-                   if(!confirm("Sign out all sessions for "+r.name+"?"))return
-                   try{await api.post("/dashboard/revoke/"+r.id);window.alert("Sessions revoked")}catch{setError("Session revocation failed")}
-                  }}>Revoke sessions</Button></Td>}
-                  {(action==="payment"&&r.status!=="PENDING")||(action==="reverse"&&(Number(r.amount)<=0||rows.some(other=>other.reversesId===r.id)))||action==="status"&&!next[r.status]?<Td>Final</Td>:action && (
+                  {page === "users" && (
                     <Td>
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          save(
-                            e.currentTarget,
-                            "/" + page + "/" + r.id + "/" + action,
-                            true,
-                          );
+                      <Button
+                        onClick={async () => {
+                          if (
+                            !confirm(
+                              "Sign out all sessions for " + r.name + "?",
+                            )
+                          )
+                            return;
+                          try {
+                            await api.post("/dashboard/revoke/" + r.id);
+                            window.alert("Sessions revoked");
+                          } catch {
+                            setError("Session revocation failed");
+                          }
                         }}
                       >
-                        {action==="payment"&&<><Select name="method">{["CASH","CARD","BANK","MTN","AIRTEL","INSURANCE"].map(m=><option key={m}>{m}</option>)}</Select><Input name="reference" placeholder="External transaction ID"/></>}
-                        {action==="reverse"?<Input name="reason" minLength={3} required placeholder="Reason for reversal"/>:action === "status" ? (
-                          <Select name="status" defaultValue={r.status}>
-                            {(next[r.status]||[]).map((s) => (
-                              <option key={s}>{s}</option>
-                            ))}
-                          </Select>
-                        ) : (
-                          <Input
-                            required
-                            type="number"
-                            step={action === "payment" ? ".01" : "1"}
-                            placeholder={
-                              action === "payment" ? "Payment" : "Stock change"
-                            }
-                            name={action === "payment" ? "amount" : "quantity"}
-                          />
-                        )}
-                        <Button type="submit" isDisabled={busy}>
-                          {action==="reverse"?"Reverse payment":"Save"}
-                        </Button>
-                      </form>
+                        Revoke sessions
+                      </Button>
                     </Td>
+                  )}
+                  {(action === "payment" && r.status !== "PENDING") ||
+                  (action === "reverse" &&
+                    (Number(r.amount) <= 0 ||
+                      rows.some((other) => other.reversesId === r.id))) ||
+                  (action === "status" && !next[r.status]) ? (
+                    <Td>Final</Td>
+                  ) : (
+                    action && (
+                      <Td>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            save(
+                              e.currentTarget,
+                              "/" + page + "/" + r.id + "/" + action,
+                              true,
+                            );
+                          }}
+                        >
+                          {action === "payment" && (
+                            <>
+                              <Select name="method">
+                                {[
+                                  "CASH",
+                                  "CARD",
+                                  "BANK",
+                                  "MTN",
+                                  "AIRTEL",
+                                  "INSURANCE",
+                                ].map((m) => (
+                                  <option key={m}>{m}</option>
+                                ))}
+                              </Select>
+                              <Input
+                                name="reference"
+                                placeholder="External transaction ID"
+                              />
+                            </>
+                          )}
+                          {action === "reverse" ? (
+                            <Input
+                              name="reason"
+                              minLength={3}
+                              required
+                              placeholder="Reason for reversal"
+                            />
+                          ) : action === "status" ? (
+                            <Select name="status" defaultValue={r.status}>
+                              {(next[r.status] || []).map((s) => (
+                                <option key={s}>{s}</option>
+                              ))}
+                            </Select>
+                          ) : (
+                            <Input
+                              required
+                              type="number"
+                              step={action === "payment" ? ".01" : "1"}
+                              placeholder={
+                                action === "payment"
+                                  ? "Payment"
+                                  : "Stock change"
+                              }
+                              name={
+                                action === "payment" ? "amount" : "quantity"
+                              }
+                            />
+                          )}
+                          <Button type="submit" isDisabled={busy}>
+                            {action === "reverse" ? "Reverse payment" : "Save"}
+                          </Button>
+                        </form>
+                      </Td>
+                    )
                   )}
                 </Tr>
               ))}

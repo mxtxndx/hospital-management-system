@@ -68,9 +68,16 @@ export class BillingService {
     return bill;
   }
 
-  async recordPayment(id: string, amount: number, cashierId: string, method="CASH", reference?:string) {
+  async recordPayment(
+    id: string,
+    amount: number,
+    cashierId: string,
+    method = "CASH",
+    reference?: string,
+  ) {
     return this.prisma.$transaction(async (tx) => {
-      if(method!=="CASH"&&!reference?.trim())throw new ConflictException("Reference required")
+      if (method !== "CASH" && !reference?.trim())
+        throw new ConflictException("Reference required");
       const bill = await tx.bill.findUniqueOrThrow({ where: { id } });
       const paid = bill.paidAmount.plus(amount);
       if (bill.status !== "PENDING" || paid.gt(bill.totalAmount))
@@ -83,23 +90,68 @@ export class BillingService {
         },
       });
       if (!changed.count) throw new ConflictException("Refresh balance");
-      return tx.payment.create({ data: { amount, cashierId, billId: id,method,reference:reference?.trim()||null } });
+      return tx.payment.create({
+        data: {
+          amount,
+          cashierId,
+          billId: id,
+          method,
+          reference: reference?.trim() || null,
+        },
+      });
     });
   }
-  receipts(){
-    return this.prisma.payment.findMany({
-      orderBy:{createdAt:'desc'},
-      select:{id:true,method:true,reference:true,reversesId:true,reason:true,billId:true,amount:true,createdAt:true,cashierId:true,bill:{select:{patient:{select:{name:true}}}}}
-    }).then(rows=>rows.map(({id,bill,...payment})=>({id,receipt:id,patient:bill.patient.name,...payment})))
+  receipts() {
+    return this.prisma.payment
+      .findMany({
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          method: true,
+          reference: true,
+          reversesId: true,
+          reason: true,
+          billId: true,
+          amount: true,
+          createdAt: true,
+          cashierId: true,
+          bill: { select: { patient: { select: { name: true } } } },
+        },
+      })
+      .then((rows) =>
+        rows.map(({ id, bill, ...payment }) => ({
+          id,
+          receipt: id,
+          patient: bill.patient.name,
+          ...payment,
+        })),
+      );
   }
-  reverse(id:string,reason:string,cashierId:string){
-    return this.prisma.$transaction(async tx=>{
-      const payment=await tx.payment.findUniqueOrThrow({where:{id}})
-      if(payment.amount.lte(0)||!reason.trim())throw new ConflictException()
-      const updated=await tx.bill.updateMany({where:{id:payment.billId,status:{not:'CANCELLED'},paidAmount:{gte:payment.amount}},data:{paidAmount:{decrement:payment.amount},status:'PENDING'}})
-      if(!updated.count)throw new ConflictException('Check invoice balance')
-      return tx.payment.create({data:{reversesId:id,reason,amount:payment.amount.negated(),billId:payment.billId,cashierId,method:payment.method}})
-    })
+  reverse(id: string, reason: string, cashierId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id } });
+      if (payment.amount.lte(0) || !reason.trim())
+        throw new ConflictException();
+      const updated = await tx.bill.updateMany({
+        where: {
+          id: payment.billId,
+          status: { not: "CANCELLED" },
+          paidAmount: { gte: payment.amount },
+        },
+        data: { paidAmount: { decrement: payment.amount }, status: "PENDING" },
+      });
+      if (!updated.count) throw new ConflictException("Check invoice balance");
+      return tx.payment.create({
+        data: {
+          reversesId: id,
+          reason,
+          amount: payment.amount.negated(),
+          billId: payment.billId,
+          cashierId,
+          method: payment.method,
+        },
+      });
+    });
   }
   async cancelBill(id: string) {
     return this.prisma.bill.update({

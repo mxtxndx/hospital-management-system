@@ -8,15 +8,22 @@ test("queue restrictions and transition ordering", async () => {
   const visits = new VisitsController({
     $transaction: (fn) =>
       fn({
-        bed:{findFirst:async()=>({})},visit: {
+        bed: { findFirst: async () => ({}) },
+        visit: {
           updateMany: async ({ where, data }) => {
-            if (where.status !== status || (where.doctor?.userId??"d") !== "d")
+            if (
+              where.status !== status ||
+              (where.doctor?.userId ?? "d") !== "d"
+            )
               return { count: 0 };
             status = data.status;
             return { count: 1 };
           },
         },
-        visitEvent: {findFirst:async()=>({actorId:"second"}), create: ({ data }) => events.push(data) },
+        visitEvent: {
+          findFirst: async () => ({ actorId: "second" }),
+          create: ({ data }) => events.push(data),
+        },
       }),
   });
   const act = (kind) =>
@@ -33,10 +40,12 @@ test("queue restrictions and transition ordering", async () => {
   await assert.rejects(act("TRIAGE"));
   await act("CONSULT");
   await act("LAB_ORDER");
-  await act("LAB_RESULT"); await act("LAB_VERIFY");
+  await act("LAB_RESULT");
+  await act("LAB_VERIFY");
   await act("LAB_REVIEW");
   await act("IMAGING_ORDER");
-  await act("IMAGING_REPORT"); await act("IMAGING_VERIFY");
+  await act("IMAGING_REPORT");
+  await act("IMAGING_VERIFY");
   await act("IMAGING_REVIEW");
   await act("ADMIT");
   await act("WARD_ROUND");

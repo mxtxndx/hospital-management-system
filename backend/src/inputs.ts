@@ -1,4 +1,4 @@
-import { IsIn, Matches } from 'class-validator'
+import { IsIn, Matches } from "class-validator";
 import {
   IsUUID,
   IsInt,
@@ -29,12 +29,21 @@ class Line extends Payment {
   @ValidateIf((_, v) => v !== undefined) @IsUUID() itemId?: string;
 }
 class Demographics {
- @ValidateIf((_,v)=>v!==undefined) @Length(0,160) emergencyContact?:string
- @ValidateIf((_,v)=>v!==undefined) @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsISO8601({strict:true}) birthDate?:string
+  @ValidateIf((_, v) => v !== undefined)
+  @Length(0, 160)
+  emergencyContact?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsISO8601({ strict: true })
+  birthDate?: string;
 }
 export class CreatePatients extends Demographics {
   @Length(1, 2000) name!: string;
-  @ValidateIf(o=>!o.birthDate||o.age!==undefined) @IsInt() @Min(0) @Max(130) age?: number;
+  @ValidateIf((o) => !o.birthDate || o.age !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(130)
+  age?: number;
   @Length(1, 2000) gender!: string;
   @Length(1, 2000) contact!: string;
 }
@@ -49,7 +58,11 @@ export class UpdatePatients extends Demographics {
   @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) contact?: string;
 }
 export class CreateAppointments {
- @ValidateIf((_,v)=>v!==undefined) @IsInt() @Min(1) @Max(1440) duration?:number
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  duration?: number;
   @IsUUID() patientId!: string;
   @IsUUID() doctorId!: string;
   @IsISO8601({ strict: true }) date!: string;
@@ -114,10 +127,19 @@ export class UpdateBilling {
   items?: Line[];
 }
 
-export class MoveBooking { @ValidateIf((_,v)=>v!==undefined) @IsInt() @Min(1) @Max(1440) duration?:number; @IsISO8601({strict:true}) date!:string }
+export class MoveBooking {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  duration?: number;
+  @IsISO8601({ strict: true }) date!: string;
+}
 
 export class Settlement extends Payment {
- @IsIn(['CASH','CARD','BANK','MTN','AIRTEL','INSURANCE']) method!:string
- @ValidateIf((_,v)=>v!==undefined) @Length(1,128) reference?:string
+  @IsIn(["CASH", "CARD", "BANK", "MTN", "AIRTEL", "INSURANCE"]) method!: string;
+  @ValidateIf((_, v) => v !== undefined) @Length(1, 128) reference?: string;
 }
-export class Reversal { @Length(3,300) reason!:string }
+export class Reversal {
+  @Length(3, 300) reason!: string;
+}

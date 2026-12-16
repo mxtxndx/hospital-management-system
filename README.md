@@ -1,5 +1,7 @@
 # Hospital Management System (HMS)
 
+> Development branch. Use synthetic data. Read [current setup, testing and limitations](FOUNDATION.md) before running the application. The original overview below predates the roadmap migrations.
+
 A modern, secure, and scalable Hospital Management System built with **NestJS**, **React**, **TypeScript**, **Prisma**, and **PostgreSQL**.
 
 ## Screenshot

@@ -1,12 +1,17 @@
-import {schedule} from './appointments/appointments.service'
-import { Body, ConflictException,Header,NotFoundException } from "@nestjs/common";
+import { schedule } from "./appointments/appointments.service";
+import {
+  Body,
+  ConflictException,
+  Header,
+  NotFoundException,
+} from "@nestjs/common";
 import { IsUUID, IsISO8601, Length } from "class-validator";
 class BookingRequest {
- @IsUUID() doctorId!:string
- @IsISO8601({strict:true}) date!:string
+  @IsUUID() doctorId!: string;
+  @IsISO8601({ strict: true }) date!: string;
 }
 class Contact {
- @Length(3,100) contact!:string
+  @Length(3, 100) contact!: string;
 }
 class AccountLink {
   @IsUUID() patientId!: string;
@@ -28,18 +33,20 @@ import { PrismaService } from "./prisma/prisma.service";
 import { AuditService } from "./audit/audit.service";
 
 const roles: Record<string, string[]> = {
-  CASHIER:["GET billing","GET patients"],
-  LAB:["visits"],RADIOLOGY:["visits"],
-  NURSE:["visits"],
+  CASHIER: ["GET billing", "GET patients"],
+  LAB: ["visits"],
+  RADIOLOGY: ["visits"],
+  NURSE: ["visits"],
   RECEPTIONIST: ["visits", "patients", "appointments", "GET doctors"],
-  DOCTOR: ["pharmacy",
+  DOCTOR: [
+    "pharmacy",
     "visits",
     "GET patients",
     "GET doctors",
     "appointments",
     "medical-records",
   ],
-  PHARMACIST: ["inventory","pharmacy"],
+  PHARMACIST: ["inventory", "pharmacy"],
 };
 @Injectable()
 export class Access extends AuthGuard("jwt") {
@@ -82,12 +89,33 @@ export class Access extends AuthGuard("jwt") {
 
     if (
       resource === "summary" &&
-      ["reports","reminders","demographics","portal","book","directory","details","contact","medicines","receipts"].includes(method) &&
+      [
+        "reports",
+        "reminders",
+        "demographics",
+        "portal",
+        "book",
+        "directory",
+        "details",
+        "contact",
+        "medicines",
+        "receipts",
+      ].includes(method) &&
       user.role === "PATIENT"
     )
       allowed = true;
-    if(user.role==="CASHIER"&&resource==="billing"&&["create","recordPayment"].includes(method))allowed=true
-    if(resource==="pharmacy"&&method==="visits"&&user.role==="PHARMACIST") allowed=false;
+    if (
+      user.role === "CASHIER" &&
+      resource === "billing" &&
+      ["create", "recordPayment"].includes(method)
+    )
+      allowed = true;
+    if (
+      resource === "pharmacy" &&
+      method === "visits" &&
+      user.role === "PHARMACIST"
+    )
+      allowed = false;
     if (resource === "summary" && method === "logout") allowed = true;
     if (
       user.role === "DOCTOR" &&
@@ -216,43 +244,126 @@ export class Summary {
     });
   }
 
-  @Get('demographics')
-  @Header('Content-Type','application/fhir+json')
-  @Header('Cache-Control','no-store')
-  async demographics(@Req() req:any){
-   const person=await this.db.patient.findUnique({where:{accountId:req.user.id},select:{id:true,name:true,gender:true,contact:true,birthDate:true,recordNumber:true}})
-   if(!person) throw new NotFoundException()
-   const gender:Record<string,string>={m:'male',f:'female',male:'male',female:'female',other:'other'}
-   return {resourceType:'Patient',id:person.id,identifier:[{value:String(person.recordNumber)}],birthDate:person.birthDate?.toISOString().slice(0,10),name:[{text:person.name}],telecom:[{value:person.contact}],gender:gender[person.gender.trim().toLowerCase()]||'unknown'}
+  @Get("demographics")
+  @Header("Content-Type", "application/fhir+json")
+  @Header("Cache-Control", "no-store")
+  async demographics(@Req() req: any) {
+    const person = await this.db.patient.findUnique({
+      where: { accountId: req.user.id },
+      select: {
+        id: true,
+        name: true,
+        gender: true,
+        contact: true,
+        birthDate: true,
+        recordNumber: true,
+      },
+    });
+    if (!person) throw new NotFoundException();
+    const gender: Record<string, string> = {
+      m: "male",
+      f: "female",
+      male: "male",
+      female: "female",
+      other: "other",
+    };
+    return {
+      resourceType: "Patient",
+      id: person.id,
+      identifier: [{ value: String(person.recordNumber) }],
+      birthDate: person.birthDate?.toISOString().slice(0, 10),
+      name: [{ text: person.name }],
+      telecom: [{ value: person.contact }],
+      gender: gender[person.gender.trim().toLowerCase()] || "unknown",
+    };
   }
-  @Get('reports') async reports(@Req() req:any){
-    const rows=await this.db.releasedReport.findMany({where:{visit:{patient:{accountId:req.user.id}}},select:{id:true,createdAt:true,event:{select:{kind:true}},summary:true},orderBy:{createdAt:'desc'}})
-    return rows.map(r=>({id:r.id,date:r.createdAt,department:r.event.kind==='LAB_REVIEW'?'Laboratory':'Imaging',summary:r.summary}))
+  @Get("reports") async reports(@Req() req: any) {
+    const rows = await this.db.releasedReport.findMany({
+      where: { visit: { patient: { accountId: req.user.id } } },
+      select: {
+        id: true,
+        createdAt: true,
+        event: { select: { kind: true } },
+        summary: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      date: r.createdAt,
+      department: r.event.kind === "LAB_REVIEW" ? "Laboratory" : "Imaging",
+      summary: r.summary,
+    }));
   }
-  @Get('reminders') async reminders(@Req() req:any){
-    return this.db.appointment.findMany({where:{patient:{accountId:req.user.id},status:'BOOKED',date:{gte:new Date(),lte:new Date(Date.now()+7*86400000)}},select:{id:true,date:true,duration:true,doctor:{select:{user:{select:{name:true}}}}},orderBy:{date:'asc'}})
+  @Get("reminders") async reminders(@Req() req: any) {
+    return this.db.appointment.findMany({
+      where: {
+        patient: { accountId: req.user.id },
+        status: "BOOKED",
+        date: { gte: new Date(), lte: new Date(Date.now() + 7 * 86400000) },
+      },
+      select: {
+        id: true,
+        date: true,
+        duration: true,
+        doctor: { select: { user: { select: { name: true } } } },
+      },
+      orderBy: { date: "asc" },
+    });
   }
-  @Get('directory') directory(){
-    return this.db.doctor.findMany({select:{id:true,specialization:true,user:{select:{name:true}}}})
+  @Get("directory") directory() {
+    return this.db.doctor.findMany({
+      select: {
+        id: true,
+        specialization: true,
+        user: { select: { name: true } },
+      },
+    });
   }
-  @Post('portal') async book(@Req() req:any,@Body() data:BookingRequest){
-    const patient=await this.db.patient.findUniqueOrThrow({where:{accountId:req.user.id}})
-    const date=new Date(data.date)
-    if(+date<=Date.now())throw new ConflictException('Choose a future appointment')
-    const booking=await schedule(this.db,{doctorId:data.doctorId,patientId:patient.id,date})
-    return {id:booking.id,date:booking.date}
+  @Post("portal") async book(@Req() req: any, @Body() data: BookingRequest) {
+    const patient = await this.db.patient.findUniqueOrThrow({
+      where: { accountId: req.user.id },
+    });
+    const date = new Date(data.date);
+    if (+date <= Date.now())
+      throw new ConflictException("Choose a future appointment");
+    const booking = await schedule(this.db, {
+      doctorId: data.doctorId,
+      patientId: patient.id,
+      date,
+    });
+    return { id: booking.id, date: booking.date };
   }
-  @Post('contact') contact(@Req() req:any,@Body() data:Contact){
-    return this.db.patient.update({where:{accountId:req.user.id},data:{contact:data.contact},select:{contact:true}})
+  @Post("contact") contact(@Req() req: any, @Body() data: Contact) {
+    return this.db.patient.update({
+      where: { accountId: req.user.id },
+      data: { contact: data.contact },
+      select: { contact: true },
+    });
   }
-  @Get('contact') async details(@Req() req:any){
-    return this.db.patient.findMany({where:{accountId:req.user.id},select:{contact:true}})
+  @Get("contact") async details(@Req() req: any) {
+    return this.db.patient.findMany({
+      where: { accountId: req.user.id },
+      select: { contact: true },
+    });
   }
-  @Get('medicines') medicines(@Req() req:any){
-    return this.db.prescription.findMany({where:{visit:{patient:{accountId:req.user.id}}},select:{id:true,item:{select:{name:true}},directions:true,quantity:true,remaining:true}})
+  @Get("medicines") medicines(@Req() req: any) {
+    return this.db.prescription.findMany({
+      where: { visit: { patient: { accountId: req.user.id } } },
+      select: {
+        id: true,
+        item: { select: { name: true } },
+        directions: true,
+        quantity: true,
+        remaining: true,
+      },
+    });
   }
-  @Get('receipts') receipts(@Req() req:any){
-    return this.db.payment.findMany({where:{bill:{patient:{accountId:req.user.id}}},select:{id:true,billId:true,amount:true,createdAt:true}})
+  @Get("receipts") receipts(@Req() req: any) {
+    return this.db.payment.findMany({
+      where: { bill: { patient: { accountId: req.user.id } } },
+      select: { id: true, billId: true, amount: true, createdAt: true },
+    });
   }
   @Get("portal") async portal(@Req() req: any) {
     const patient = await this.db.patient.findUnique({
@@ -295,13 +406,21 @@ export class Summary {
       })),
     ];
   }
-  @Get('cashbook') async cashbook(){
-    return this.db.$queryRaw<Array<{day:string,cashier:string,method:string,entries:number,net:string}>>`
+  @Get("cashbook") async cashbook() {
+    return this.db.$queryRaw<
+      Array<{
+        day: string;
+        cashier: string;
+        method: string;
+        entries: number;
+        net: string;
+      }>
+    >`
       SELECT to_char(p."createdAt",'YYYY-MM-DD') AS day, u.name AS cashier,
       p.method, count(*)::int AS entries, sum(p.amount)::text AS net
       FROM "Payment" p JOIN "User" u ON u.id=p."cashierId"
       GROUP BY 1,2,3,u.id ORDER BY 1 DESC,2,3
-    `
+    `;
   }
   @Get("forecast") async forecast() {
     const end = new Date();
@@ -331,13 +450,23 @@ export class Summary {
       admin = role === "ADMIN";
     const result: Record<string, number | string> = {};
     if (admin || ["DOCTOR", "RECEPTIONIST"].includes(role)) {
-      result["Total patients"] = await this.db.patient.count();
+      result["Total patients"] = await this.db.patient.count({
+        where:
+          role === "DOCTOR"
+            ? { appointments: { some: { doctor: { userId: req.user.id } } } }
+            : {},
+      });
       result["Pending appointments"] = await this.db.appointment.count({
-        where: { status: "BOOKED" },
+        where: {
+          status: "BOOKED",
+          ...(role === "DOCTOR" ? { doctor: { userId: req.user.id } } : {}),
+        },
       });
     }
     if (admin || role === "DOCTOR")
-      result["Medical records"] = await this.db.medicalRecord.count();
+      result["Medical records"] = await this.db.medicalRecord.count({
+        where: role === "DOCTOR" ? { doctor: { userId: req.user.id } } : {},
+      });
     if (admin || role === "PHARMACIST")
       result["Low stock"] = await this.db.inventoryItem.count({
         where: { stock: { lte: this.db.inventoryItem.fields.lowStockAlert } },

@@ -1,66 +1,157 @@
-import {Body,Controller,Get,Post,Req,ForbiddenException,ConflictException} from '@nestjs/common'
-import {IsUUID,Length,IsDateString,IsInt,Min} from 'class-validator'
-import {PrismaService} from './prisma/prisma.service'
-class Quantity { @IsInt() @Min(1) quantity!:number }
-class Receive extends Quantity{
- @IsUUID() itemId!:string
- @Length(1,80) lot!:string
- @IsDateString({strict:true}) expiry!:string
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  ForbiddenException,
+  ConflictException,
+} from "@nestjs/common";
+import { IsUUID, Length, IsDateString, IsInt, Min } from "class-validator";
+import { PrismaService } from "./prisma/prisma.service";
+class Quantity {
+  @IsInt() @Min(1) quantity!: number;
 }
-class Order extends Quantity{
- @IsUUID() visitId!:string
- @IsUUID() itemId!:string
- @Length(1,500) directions!:string
+class Receive extends Quantity {
+  @IsUUID() itemId!: string;
+  @Length(1, 80) lot!: string;
+  @IsDateString({ strict: true }) expiry!: string;
 }
-class Fill extends Quantity{
- @IsUUID() prescriptionId!:string
- @IsUUID() batchId!:string
+class Order extends Quantity {
+  @IsUUID() visitId!: string;
+  @IsUUID() itemId!: string;
+  @Length(1, 500) directions!: string;
 }
-@Controller('pharmacy')
-export class PharmacyController{
- constructor(private db:PrismaService){}
- @Get('items') items(){return this.db.inventoryItem.findMany({select:{id:true,name:true}})}
- @Get('visits') async visits(@Req() req:any){
- const rows=await this.db.visit.findMany({where:{status:{in:['CONSULTED','INPATIENT']},...(req.user.role==='DOCTOR'?{doctor:{userId:req.user.id}}:{})},include:{patient:true}})
- return rows.map(r=>({id:r.id,name:'#'+r.ticket+' '+r.patient.name}))
- }
- @Post('batches') receive(@Body() data:Receive,@Req() req:any){
- if(req.user.role==='DOCTOR')throw new ForbiddenException()
- const expiry=new Date(data.expiry)
- if(expiry<=new Date())throw new ConflictException('Expired batch')
- return this.db.$transaction(async tx=>{
- await tx.inventoryItem.update({where:{id:data.itemId},data:{stock:{increment:data.quantity}}})
- return tx.batch.create({data:{...data,expiry,receivedBy:req.user.id}})
- })
- }
- @Get('batches') async batches(){
- const rows=await this.db.batch.findMany({include:{item:true},orderBy:{expiry:'asc'}})
- return rows.map(r=>({id:r.id,itemId:r.itemId,name:r.item.name+' · '+r.lot,quantity:r.quantity,expiry:r.expiry.toISOString().slice(0,10),state:+r.expiry<=Date.now()?'Expired':+r.expiry<Date.now()+2592000000?'Expires within 30 days':'Current'}))
- }
- @Post('prescriptions') async prescribe(@Body() data:Order,@Req() req:any){
- if(req.user.role==='PHARMACIST')throw new ForbiddenException()
- if(!(await this.visits(req)).some(v=>v.id===data.visitId))throw new ForbiddenException()
- return this.db.prescription.create({data:{...data,remaining:data.quantity,authorId:req.user.id}})
- }
- @Get('prescriptions') async prescriptions(@Req() req:any){
- const rows=await this.db.prescription.findMany({where:req.user.role==='DOCTOR'?{authorId:req.user.id}:{},include:{item:true,visit:{include:{patient:true}}}})
- return rows.map(r=>({id:r.id,itemId:r.itemId,name:'#'+r.visit.ticket+' '+r.visit.patient.name+' · '+r.item.name,directions:r.directions,quantity:r.quantity,remaining:r.remaining}))
- }
- @Post('dispensing') dispense(@Body() data:Fill,@Req() req:any){
- if(req.user.role==='DOCTOR')throw new ForbiddenException()
- const {quantity,batchId,prescriptionId}=data
- return this.db.$transaction(async tx=>{
- const rx=await tx.prescription.findUniqueOrThrow({where:{id:prescriptionId}})
- const decrease={decrement:quantity}
- const order=await tx.prescription.updateMany({where:{id:rx.id,remaining:{gte:quantity}},data:{remaining:decrease}})
- const batch=await tx.batch.updateMany({where:{id:batchId,itemId:rx.itemId,expiry:{gt:new Date()},quantity:{gte:quantity}},data:{quantity:decrease}})
- const stock=await tx.inventoryItem.updateMany({where:{id:rx.itemId,stock:{gte:quantity}},data:{stock:decrease}})
- if(!order.count||!batch.count||!stock.count)throw new ConflictException('Check prescription, lot, expiry and available quantity')
- return tx.dispensing.create({data:{...data,actorId:req.user.id}})
- })
- }
- @Get('dispensing') async history(@Req() req:any){
- if(req.user.role==='DOCTOR')throw new ForbiddenException()
- return (await this.db.dispensing.findMany({include:{batch:{include:{item:true}},prescription:{include:{visit:true}}},orderBy:{createdAt:'desc'}})).map(d=>({id:d.id,ticket:d.prescription.visit.ticket,medicine:d.batch.item.name,lot:d.batch.lot,quantity:d.quantity,date:d.createdAt}))
- }
+class Fill extends Quantity {
+  @IsUUID() prescriptionId!: string;
+  @IsUUID() batchId!: string;
+}
+@Controller("pharmacy")
+export class PharmacyController {
+  constructor(private db: PrismaService) {}
+  @Get("items") items() {
+    return this.db.inventoryItem.findMany({ select: { id: true, name: true } });
+  }
+  @Get("visits") async visits(@Req() req: any) {
+    const rows = await this.db.visit.findMany({
+      where: {
+        status: { in: ["CONSULTED", "INPATIENT"] },
+        ...(req.user.role === "DOCTOR"
+          ? { doctor: { userId: req.user.id } }
+          : {}),
+      },
+      include: { patient: true },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: "#" + r.ticket + " " + r.patient.name,
+    }));
+  }
+  @Post("batches") receive(@Body() data: Receive, @Req() req: any) {
+    if (req.user.role === "DOCTOR") throw new ForbiddenException();
+    const expiry = new Date(data.expiry);
+    if (expiry <= new Date()) throw new ConflictException("Expired batch");
+    return this.db.$transaction(async (tx) => {
+      await tx.inventoryItem.update({
+        where: { id: data.itemId },
+        data: { stock: { increment: data.quantity } },
+      });
+      return tx.batch.create({
+        data: { ...data, expiry, receivedBy: req.user.id },
+      });
+    });
+  }
+  @Get("batches") async batches() {
+    const rows = await this.db.batch.findMany({
+      include: { item: true },
+      orderBy: { expiry: "asc" },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      itemId: r.itemId,
+      name: r.item.name + " · " + r.lot,
+      quantity: r.quantity,
+      expiry: r.expiry.toISOString().slice(0, 10),
+      state:
+        +r.expiry <= Date.now()
+          ? "Expired"
+          : +r.expiry < Date.now() + 2592000000
+            ? "Expires within 30 days"
+            : "Current",
+    }));
+  }
+  @Post("prescriptions") async prescribe(@Body() data: Order, @Req() req: any) {
+    if (req.user.role === "PHARMACIST") throw new ForbiddenException();
+    if (!(await this.visits(req)).some((v) => v.id === data.visitId))
+      throw new ForbiddenException();
+    return this.db.prescription.create({
+      data: { ...data, remaining: data.quantity, authorId: req.user.id },
+    });
+  }
+  @Get("prescriptions") async prescriptions(@Req() req: any) {
+    const rows = await this.db.prescription.findMany({
+      where: req.user.role === "DOCTOR" ? { authorId: req.user.id } : {},
+      include: { item: true, visit: { include: { patient: true } } },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      itemId: r.itemId,
+      name:
+        "#" + r.visit.ticket + " " + r.visit.patient.name + " · " + r.item.name,
+      directions: r.directions,
+      quantity: r.quantity,
+      remaining: r.remaining,
+    }));
+  }
+  @Post("dispensing") dispense(@Body() data: Fill, @Req() req: any) {
+    if (req.user.role === "DOCTOR") throw new ForbiddenException();
+    const { quantity, batchId, prescriptionId } = data;
+    return this.db.$transaction(async (tx) => {
+      const rx = await tx.prescription.findUniqueOrThrow({
+        where: { id: prescriptionId },
+      });
+      const decrease = { decrement: quantity };
+      const order = await tx.prescription.updateMany({
+        where: { id: rx.id, remaining: { gte: quantity } },
+        data: { remaining: decrease },
+      });
+      const batch = await tx.batch.updateMany({
+        where: {
+          id: batchId,
+          itemId: rx.itemId,
+          expiry: { gt: new Date() },
+          quantity: { gte: quantity },
+        },
+        data: { quantity: decrease },
+      });
+      const stock = await tx.inventoryItem.updateMany({
+        where: { id: rx.itemId, stock: { gte: quantity } },
+        data: { stock: decrease },
+      });
+      if (!order.count || !batch.count || !stock.count)
+        throw new ConflictException(
+          "Check prescription, lot, expiry and available quantity",
+        );
+      return tx.dispensing.create({ data: { ...data, actorId: req.user.id } });
+    });
+  }
+  @Get("dispensing") async history(@Req() req: any) {
+    if (req.user.role === "DOCTOR") throw new ForbiddenException();
+    return (
+      await this.db.dispensing.findMany({
+        include: {
+          batch: { include: { item: true } },
+          prescription: { include: { visit: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      })
+    ).map((d) => ({
+      id: d.id,
+      ticket: d.prescription.visit.ticket,
+      medicine: d.batch.item.name,
+      lot: d.batch.lot,
+      quantity: d.quantity,
+      date: d.createdAt,
+    }));
+  }
 }
