@@ -1,141 +1,171 @@
-import api from '../services/api'
-import React from 'react'
+import { ReactNode, useState } from "react";
+import { NavLink, Navigate, useLocation } from "react-router-dom";
 import {
-    Box,
-    Flex,
-    HStack,
-    IconButton,
-    Button,
-    useColorMode,
-    useDisclosure,
-    useColorModeValue,
-    Text,
-    VStack,
-} from '@chakra-ui/react'
-import { MoonIcon, SunIcon, HamburgerIcon, CloseIcon } from '@chakra-ui/icons'
-import { Link as RouterLink, useNavigate } from 'react-router-dom'
-
-interface LayoutProps {
-    children: React.ReactNode
-}
-
-const Layout = ({ children }: LayoutProps) => {
-    const { colorMode, toggleColorMode } = useColorMode()
-    const { isOpen, onOpen, onClose } = useDisclosure()
-    const navigate = useNavigate()
-
-    const userJson = localStorage.getItem('user')
-    const user = userJson ? JSON.parse(userJson) : null
-
-    const handleLogout = async () => {
-        await api.post('/dashboard/logout').catch(()=>undefined)
-        localStorage.removeItem('access_token')
-        localStorage.removeItem('user')
-        navigate('/login')
+  MdDashboard,
+  MdPeople,
+  MdDateRange,
+  MdAssignment,
+  MdLocalHospital,
+  MdInventory,
+  MdReceipt,
+  MdShowChart,
+  MdSettings,
+  MdMenu,
+  MdLogout,
+  MdClose,
+  MdOutlineMedicalServices,
+} from "react-icons/md";
+import api from "../services/api";
+import Calendar from "../pages/Calendar";
+const sections = [
+  [
+    "Workspace",
+    [
+      "",
+      "appointments",
+      "visits",
+      "patients",
+      "doctors",
+      "medical-records",
+      "dashboard/portal",
+    ],
+  ],
+  [
+    "Operations",
+    [
+      "inventory",
+      "billing",
+      "billing/receipts",
+      "dashboard/operations",
+      "dashboard/forecast",
+    ],
+  ],
+  ["Administration", ["users", "dashboard/links", "dashboard/audit"]],
+] as const;
+const titles: Record<string, string> = {
+  "": "Overview",
+  appointments: "Appointments",
+  visits: "Visit queue",
+  patients: "Patients",
+  doctors: "Doctors",
+  "medical-records": "Clinical records",
+  inventory: "Inventory",
+  billing: "Invoices",
+  "billing/receipts": "Receipts",
+  "dashboard/operations": "Reports",
+  "dashboard/forecast": "Forecast",
+  users: "Staff accounts",
+  "dashboard/links": "Patient accounts",
+  "dashboard/audit": "Audit log",
+  "dashboard/portal": "My care",
+};
+const roles: Record<string, string[]> = {
+  DOCTOR: ["appointments", "visits", "patients", "doctors", "medical-records"],
+  RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
+  PHARMACIST: ["inventory"],
+  PATIENT: ["dashboard/portal"],
+};
+const icons: Record<string, typeof MdPeople> = {
+  "": MdDashboard,
+  appointments: MdDateRange,
+  patients: MdPeople,
+  visits: MdAssignment,
+  doctors: MdOutlineMedicalServices,
+  inventory: MdInventory,
+  billing: MdReceipt,
+  "dashboard/forecast": MdShowChart,
+  "dashboard/operations": MdShowChart,
+  "medical-records": MdAssignment,
+};
+export default function Layout({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const path = useLocation().pathname.slice(1);
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const allowed = (p: string) =>
+    p === "" || user.role === "ADMIN" || roles[user.role]?.includes(p);
+  if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
+    return <Navigate to="/" replace />;
+  if (!path && user.role === "PATIENT")
+    return <Navigate to="/dashboard/portal" replace />;
+  async function logout() {
+    try {
+      await api.post("/dashboard/logout", {}, { timeout: 4000 });
+    } catch {
+      window.alert(
+        "Server logout unavailable. This browser will sign out locally.",
+      );
     }
-
-    return (
-        <Box minH="100vh" bg={useColorModeValue('gray.50', 'gray.900')}>
-            <Box
-                bg={useColorModeValue('brand.600', 'brand.900')}
-                px={4}
-                color="white"
-                boxShadow="md"
-            >
-                <Flex h={16} alignItems={'center'} justifyContent={'space-between'}>
-                    <IconButton
-                        size={'md'}
-                        icon={isOpen ? <CloseIcon /> : <HamburgerIcon />}
-                        aria-label={'Open Menu'}
-                        display={{ md: 'none' }}
-                        onClick={isOpen ? onClose : onOpen}
-                        variant="ghost"
-                        _hover={{ bg: 'brand.700' }}
-                    />
-                    <HStack spacing={8} alignItems={'center'}>
-                        <Box fontWeight="bold" fontSize="xl">🏥 HMS</Box>
-                        <HStack
-                            as={'nav'}
-                            spacing={4}
-                            display={{ base: 'none', md: 'flex' }}
-                        >
-                            <NavLink to="/">Dashboard</NavLink>
-                            <NavLink to="/patients">Patients</NavLink>
-                            <NavLink to="/appointments">Appointments</NavLink>
-                        </HStack>
-                    </HStack>
-                    <Flex alignItems={'center'}>
-                        <IconButton
-                            mr={4}
-                            variant="ghost"
-                            aria-label="Toggle Color Mode"
-                            onClick={toggleColorMode}
-                            icon={colorMode === 'light' ? <MoonIcon /> : <SunIcon />}
-                            _hover={{ bg: 'brand.700' }}
-                        />
-                        {user ? (
-                            <HStack spacing={4}>
-                                <VStack spacing={0} align="flex-end" display={{ base: 'none', md: 'flex' }}>
-                                    <Text fontSize="sm" fontWeight="bold">{user.name}</Text>
-                                    <Text fontSize="xs">{user.role}</Text>
-                                </VStack>
-                                <Button
-                                    onClick={handleLogout}
-                                    size="sm"
-                                    colorScheme="whiteAlpha"
-                                    variant="outline"
-                                >
-                                    Logout
-                                </Button>
-                            </HStack>
-                        ) : (
-                            <Button
-                                as={RouterLink}
-                                to="/login"
-                                size="sm"
-                                colorScheme="whiteAlpha"
-                                variant="outline"
-                            >
-                                Login
-                            </Button>
-                        )}
-                    </Flex>
-                </Flex>
-
-                {isOpen ? (
-                    <Box pb={4} display={{ md: 'none' }}>
-                        <VStack as={'nav'} spacing={4}>
-                            <NavLink to="/" onClick={onClose}>Dashboard</NavLink>
-                            <NavLink to="/patients" onClick={onClose}>Patients</NavLink>
-                            <NavLink to="/appointments" onClick={onClose}>Appointments</NavLink>
-                        </VStack>
-                    </Box>
-                ) : null}
-            </Box>
-
-            <Box p={4}>
-                {children}
-            </Box>
-        </Box>
-    )
+    localStorage.removeItem("user");
+    localStorage.removeItem("access_token");
+    window.location.replace("/login");
+  }
+  return (
+    <div className="shell">
+      {open && (
+        <button
+          aria-label="Close navigation"
+          className="veil"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <aside className={open ? "expanded" : ""}>
+        <strong>
+          <MdLocalHospital /> HMS
+        </strong>
+        {sections.map(
+          ([section, links]) =>
+            links.some(allowed) && (
+              <section key={section}>
+                <small>{section}</small>
+                {links.filter(allowed).map((p) => {
+                  const Icon = icons[p] || MdSettings;
+                  return (
+                    <NavLink
+                      end
+                      onClick={() => setOpen(false)}
+                      key={p}
+                      to={"/" + p}
+                    >
+                      <Icon />
+                      {titles[p]}
+                    </NavLink>
+                  );
+                })}
+              </section>
+            ),
+        )}
+        <button onClick={logout}>
+          <MdLogout />
+          Sign out
+        </button>
+      </aside>
+      <main>
+        <header>
+          <button
+            className="menu"
+            aria-label="Navigation"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <MdClose /> : <MdMenu />}
+          </button>
+          <b>{titles[path]}</b>
+          <span>
+            {user.name} · {user.role}
+          </span>
+        </header>
+        <article>
+          {path === "appointments" ? (
+            <Calendar canBook={user.role !== "DOCTOR"} />
+          ) : (
+            <>
+              {children}
+              {!path && allowed("appointments") && (
+                <Calendar compact canBook={user.role !== "DOCTOR"} />
+              )}
+            </>
+          )}
+        </article>
+      </main>
+    </div>
+  );
 }
-
-const NavLink = ({ children, to, onClick }: { children: string; to: string; onClick?: () => void }) => (
-    <Box
-        as={RouterLink}
-        to={to}
-        px={2}
-        py={1}
-        rounded={'md'}
-        _hover={{
-            textDecoration: 'none',
-            bg: 'brand.700',
-        }}
-        onClick={onClick}
-        fontWeight="medium"
-    >
-        {children}
-    </Box>
-)
-
-export default Layout

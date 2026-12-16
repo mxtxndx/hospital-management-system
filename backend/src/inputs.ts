@@ -107,3 +107,5 @@ export class UpdateBilling {
   @Type(() => Line)
   items?: Line[];
 }
+
+export class MoveBooking { @IsISO8601({strict:true}) date!:string }

@@ -16,7 +16,7 @@ import {
   Td,
   TableContainer,
 } from "@chakra-ui/react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import api from "../services/api";
 
 const forms: Record<string, string[]> = {
@@ -33,12 +33,6 @@ const forms: Record<string, string[]> = {
   billing: ["patientId", "description", "amount"],
   users: ["name", "email", "password", "role"],
   "dashboard/audit": [],
-};
-const permission: Record<string, string[]> = {
-  DOCTOR: ["visits", "patients", "doctors", "appointments", "medical-records"],
-  RECEPTIONIST: ["visits", "patients", "appointments", "doctors"],
-  PATIENT: ["dashboard/portal"],
-  PHARMACIST: ["inventory"],
 };
 const label = (key: string) =>
   key
@@ -61,7 +55,6 @@ function View() {
   const page = useLocation().pathname.slice(1) || "dashboard";
   const role = JSON.parse(localStorage.getItem("user") || "{}").role;
   const admin = role === "ADMIN";
-  const pages = admin ? Object.keys(forms) : permission[role] || [];
   const [data, setData] = useState<any>(null);
   const [options, setOptions] = useState<Record<string, any[]>>({});
   const [error, setError] = useState("");
@@ -166,20 +159,8 @@ function View() {
           : "";
   return (
     <Stack spacing={6} py={6}>
-      <Stack direction="row" wrap="wrap">
-        {pages.map((p) => (
-          <Button
-            key={p}
-            as={Link}
-            to={"/" + p}
-            textTransform="capitalize"
-            colorScheme={page === p ? "teal" : "gray"}
-          >
-            {label(p)}
-          </Button>
-        ))}
-      </Stack>
-      <Heading textTransform="capitalize">{label(page)}</Heading>
+
+      <Heading textTransform="capitalize">{page==="dashboard"?"Hospital overview":label(page.split("/").pop()!)}</Heading>
       {page === "dashboard/operations" && (
         <Button onClick={() => window.print()}>Print report</Button>
       )}
