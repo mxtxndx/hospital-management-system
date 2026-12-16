@@ -11,21 +11,10 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: hms_test
-          POSTGRES_PASSWORD: ephemeral_ci_only
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d hms_test"
-          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      DATABASE_URL: postgresql://postgres:ephemeral_ci_only@127.0.0.1:5432/hms_test
+      DATABASE_URL: postgresql://hms_ci:ephemeral_ci_only@127.0.0.1:5432/hms_test
       HMS_E2E: "1"
       HMS_BRANCH: ci
       HMS_SMS_ENABLED: "false"
@@ -38,6 +27,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Start runner PostgreSQL and create a disposable database
+        run: |
+          sudo pg_ctlcluster 16 main start
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE hms_ci LOGIN PASSWORD 'ephemeral_ci_only'"
+          sudo -u postgres createdb --owner=hms_ci hms_test
+          psql "$DATABASE_URL" -c 'SELECT current_database()'
       - run: npm ci
       - run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: npx prisma generate
