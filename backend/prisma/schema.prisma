@@ -102,15 +102,15 @@ model Doctor {
 
 model Appointment {
   reminderAttempt ReminderAttempt?
-  duration  Int               @default(30)
-  id        String            @id @default(uuid())
-  patientId String
-  doctorId  String
-  date      DateTime
-  status    AppointmentStatus @default(BOOKED)
-  notes     String?
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  duration        Int               @default(30)
+  id              String            @id @default(uuid())
+  patientId       String
+  doctorId        String
+  date            DateTime
+  status          AppointmentStatus @default(BOOKED)
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   // Relations
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
@@ -445,9 +445,9 @@ model BranchIdentity {
 }
 
 model ReminderAttempt {
- appointmentId String @id
- appointment Appointment @relation(fields:[appointmentId],references:[id])
- actorId String
- state String
- attemptedAt DateTime @default(now())
+  appointmentId String      @id
+  appointment   Appointment @relation(fields: [appointmentId], references: [id])
+  actorId       String
+  state         String
+  attemptedAt   DateTime    @default(now())
 }

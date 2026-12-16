@@ -1,4 +1,4 @@
-import { IsNumber, ValidateNested, IsObject } from "class-validator";
+import { IsBoolean, IsNumber, ValidateNested, IsObject } from "class-validator";
 import { Type } from "class-transformer";
 import {
   Controller,
@@ -14,6 +14,9 @@ import {
 } from "@nestjs/common";
 import { IsOptional, IsUUID, Length, IsIn } from "class-validator";
 import { PrismaService } from "./prisma/prisma.service";
+class BedState {
+  @IsBoolean() serviceable!: boolean;
+}
 class BedDetails {
   @Length(1, 60) ward!: string;
   @Length(1, 60) room!: string;
@@ -89,6 +92,25 @@ export class VisitsController {
           ? "Available"
           : "Maintenance",
     }));
+  }
+  @Patch("beds/:id")
+  async changeBed(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: BedState,
+  ) {
+    if (req.user.role !== "ADMIN") throw new ForbiddenException();
+    return this.db.$transaction(async (tx) => {
+      const changed = await tx.bed.updateMany({
+        where: { id, serviceable: !input.serviceable },
+        data: { serviceable: input.serviceable },
+      });
+      if (!changed.count) throw new ConflictException("Bed status changed");
+      const bed = await tx.bed.findUniqueOrThrow({ where: { id } });
+      if (await tx.visit.findFirst({ where: { bed: bed.code } }))
+        throw new ConflictException("Bed occupied");
+      return bed;
+    });
   }
   @Post("beds") registerBed(@Req() req: any, @Body() data: BedDetails) {
     if (req.user.role !== "ADMIN") throw new ForbiddenException();
@@ -258,9 +280,13 @@ export class VisitsController {
       }
       if (
         newBed &&
-        !(await tx.bed.findFirst({
-          where: { code: newBed, serviceable: true },
-        }))
+        !(
+          await tx.bed.updateMany({
+            // Hold this bed row until the visit update commits, serializing maintenance and assignment.
+            where: { code: newBed, serviceable: true },
+            data: { serviceable: true },
+          })
+        ).count
       )
         throw new ConflictException("Select a registered bed");
       const changed = await tx.visit.updateMany({

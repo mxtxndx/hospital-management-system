@@ -775,6 +775,43 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "visits/beds" &&
+                        admin &&
+                        k === "status" &&
+                        r.status !== "Occupied" && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              const serviceable = r.status === "Maintenance";
+                              if (
+                                !confirm(
+                                  (serviceable
+                                    ? "Return to service "
+                                    : "Place under maintenance ") +
+                                    r.code +
+                                    "?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                await api.patch("/visits/beds/" + r.id, {
+                                  serviceable,
+                                });
+                              } catch {
+                                setError("Check bed availability and retry.");
+                              } finally {
+                                setBusy(false);
+                                reload((n) => n + 1);
+                              }
+                            }}
+                          >
+                            {r.status === "Maintenance"
+                              ? "Return to service"
+                              : "Start maintenance"}
+                          </Button>
+                        )}
                       {page === "dashboard/previews" &&
                         k === "delivery" &&
                         r.delivery === "Ready" && (

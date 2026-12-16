@@ -81,7 +81,7 @@ test("clinical access and revocation", async (t) => {
     data: { patientId: mine.id, doctorId: doc.id },
   });
   assert.equal((await api("/visits", 200))[0].id, visit.id);
-  await db.bed.create({
+  const testBed = await db.bed.create({
     data: { code: doc.id.toUpperCase(), room: "101", ward: "Test" },
   });
   const action = async (kind, expected = 200) => {
@@ -163,6 +163,21 @@ test("clinical access and revocation", async (t) => {
       };
       await assert.rejects(svc.event(lab, visit.id, verification));
       await svc.event(await technician(), visit.id, verification);
+    } else if (kind === "ADMIT") {
+      const service = app.get(require("./dist/visits").VisitsController);
+      const change = (serviceable, role = "ADMIN") =>
+        service.changeBed({ user: { role } }, testBed.id, { serviceable });
+      await assert.rejects(change(false, "NURSE"));
+      await change(false);
+      await action("ADMIT", 409);
+      await change(true);
+      await action("ADMIT");
+      await assert.rejects(change(false), /occupied/);
+      assert.equal(
+        (await db.bed.findUniqueOrThrow({ where: { id: testBed.id } }))
+          .serviceable,
+        true,
+      );
     } else await action(kind);
   const closed = await db.visit.findUnique({ where: { id: visit.id } });
   assert.equal(closed.status, "CLOSED");
