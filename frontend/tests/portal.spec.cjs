@@ -225,6 +225,14 @@ test("live patient export and booking, then administrator registration, booking 
         page.getByRole("cell", { name: expected, exact: true }).first(),
       ).toBeVisible();
     }
+    const payrollFile = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export CSV" }).click();
+    const payrollCSV = require("node:fs").readFileSync(
+      await (await payrollFile).path(),
+      "utf8",
+    );
+    expect(payrollCSV).toContain('"Booking demo"');
+    expect(payrollCSV).not.toContain("[object Object]");
     await page.getByRole("link", { name: "Ward occupancy" }).click();
     await expect(
       page.getByRole("progressbar", { name: "Test occupancy", exact: true }),

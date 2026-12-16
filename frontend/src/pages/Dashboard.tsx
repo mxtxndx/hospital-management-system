@@ -316,6 +316,11 @@ function View() {
           );
         })
       : [];
+  const cellText = (value: any, empty = "") => {
+    if (value == null) return empty;
+    if (typeof value !== "object") return String(value);
+    return value.email || value.user?.name || value.name || empty;
+  };
   const cols = Object.keys(rows[0] || {}).filter(
     (k) =>
       ![
@@ -525,7 +530,10 @@ function View() {
                   '"'
                 );
               };
-              const csv = [cols, ...rows.map((row) => cols.map((k) => row[k]))]
+              const csv = [
+                cols,
+                ...rows.map((row) => cols.map((k) => cellText(row[k]))),
+              ]
                 .map((row) => row.map(escapeCell).join(","))
                 .join("\r\n");
               const anchor = document.createElement("a");
@@ -1398,10 +1406,7 @@ function View() {
                       {["date", "starts", "ends", "createdAt"].includes(k) &&
                       r[k]
                         ? new Date(r[k]).toLocaleString()
-                        : r[k]?.email ||
-                          r[k]?.user?.name ||
-                          r[k]?.name ||
-                          String(r[k] ?? "—")}
+                        : cellText(r[k], "—")}
                     </Td>
                   ))}
                   {page === "dashboard/portal" && (
