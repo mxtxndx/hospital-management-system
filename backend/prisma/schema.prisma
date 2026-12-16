@@ -277,3 +277,11 @@ model Dispensing {
  quantity Int
  createdAt DateTime @default(now())
 }
+
+model Bed {
+ id String @id @default(uuid())
+ ward String
+ room String
+ code String @unique
+ serviceable Boolean @default(true)
+}

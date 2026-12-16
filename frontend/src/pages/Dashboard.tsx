@@ -24,6 +24,7 @@ const forms: Record<string, string[]> = {
   "dashboard/operations": [],
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
+  "visits/beds":["ward","room","code"],
   visits: ["patientId", "doctorId"],
   patients: ["name", "age", "gender", "contact"],
   doctors: ["userId", "specialization"],
@@ -59,6 +60,7 @@ function View() {
   const role = JSON.parse(localStorage.getItem("user") || "{}").role;
   const admin = role === "ADMIN";
   const [data, setData] = useState<any>(null);
+  const [beds,setBeds]=useState<any[]>([])
   const [options, setOptions] = useState<Record<string, any[]>>({});
   const [error, setError] = useState("");
   const [revision, reload] = useState(0);
@@ -67,11 +69,12 @@ function View() {
   const [offset, setOffset] = useState(0);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
-  const fields = ["LAB","RADIOLOGY","NURSE"].includes(role)||role==="PHARMACIST"&&page==="pharmacy/prescriptions"?[]:forms[page] || [];
+  const fields = page==="visits/beds"&&!admin?[]:["LAB","RADIOLOGY","NURSE"].includes(role)||role==="PHARMACIST"&&page==="pharmacy/prescriptions"?[]:forms[page] || [];
   useEffect(() => {
     let live = true;
     setData(null);
     setError("");
+    if(page==='visits'&&['ADMIN','DOCTOR'].includes(role))api.get('/visits/beds').then(r=>{if(live)setBeds(r.data.filter((b:any)=>b.status==='Available'))}).catch(()=>{if(live)setError('Cannot load bed catalogue')})
     const requests = fields.filter((f) => f.endsWith("Id"));
     Promise.all([
       api.get("/" + page, {
@@ -329,10 +332,7 @@ function View() {
                       <option key={kind}>{kind}</option>
                     ))}
                 </Select>
-                {["CONSULTED","INPATIENT"].includes(v.status)&&<Input
-                  name="bed"
-                  placeholder="Ward / bed code for admission or transfer"
-                />}
+                {["CONSULTED","INPATIENT"].includes(v.status)&&<Select name="bed" placeholder="Select a bed for admission or transfer">{beds.map(b=><option key={b.id} value={b.code}>{b.ward} / {b.room} · {b.code}</option>)}</Select>}
                 {['WAITING','INPATIENT'].includes(v.status)&&<SimpleGrid minChildWidth="125px" spacing={2}>{Object.entries({temperatureC:'Temp (°C)',pulseBpm:'Pulse (bpm)',systolicMmHg:'Systolic (mmHg)',diastolicMmHg:'Diastolic (mmHg)',weightKg:'Weight (kg)'}).map(([k,title])=><label key={k}>{title}<Input type="number" step="any" name={k}/></label>)}</SimpleGrid>}
                 <Input required name="note" placeholder="Visit note" />
                 <Button type="submit" isDisabled={busy}>

@@ -1,0 +1,2 @@
+CREATE TABLE "Bed"(id TEXT PRIMARY KEY,ward TEXT NOT NULL,room TEXT NOT NULL,code TEXT NOT NULL UNIQUE,serviceable BOOLEAN NOT NULL DEFAULT true);
+INSERT INTO "Bed"(id,ward,room,code) SELECT id,'Legacy','Unassigned',bed FROM "Visit" WHERE bed IS NOT NULL;

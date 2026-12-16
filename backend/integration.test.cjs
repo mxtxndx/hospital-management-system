@@ -81,6 +81,7 @@ test("clinical access and revocation", async (t) => {
     data: { patientId: mine.id, doctorId: doc.id },
   });
   assert.equal((await api("/visits", 200))[0].id, visit.id);
+  await db.bed.create({data:{code:doc.id.toUpperCase(),room:'101',ward:'Test'}})
   const action = async (kind, expected = 200) => {
     const response = await fetch(
       (await app.getUrl()) + "/visits/" + visit.id + "/event",
@@ -119,6 +120,8 @@ test("clinical access and revocation", async (t) => {
   const closed = await db.visit.findUnique({ where: { id: visit.id } });
   assert.equal(closed.status, "CLOSED");
   assert.equal(closed.bed, null);
+  const catalogue=await app.get(require('./dist/visits').VisitsController).beds({user:{role:'NURSE'}})
+  assert.equal(catalogue.find(b=>b.code===doc.id.toUpperCase()).status,'Available')
   assert.equal((await db.visitEvent.findFirstOrThrow({where:{visitId:visit.id,kind:"TRIAGE"}})).observations.pulseBpm,72)
   const {BillingService}=require('./dist/billing/billing.service')
   const {InventoryService}=require('./dist/inventory/inventory.service')

@@ -23,7 +23,7 @@ const sections = [
     [
       "",
       "appointments",
-      "visits",
+      "visits","visits/beds",
       "patients",
       "doctors",
       "medical-records",
@@ -45,7 +45,7 @@ const sections = [
 const titles: Record<string, string> = {
   "": "Overview",
   appointments: "Appointments",
-  visits: "Visit queue",
+  visits: "Visit queue","visits/beds":"Wards and beds",
   patients: "Patients",
   doctors: "Doctors",
   "medical-records": "Clinical records",
@@ -60,10 +60,10 @@ const titles: Record<string, string> = {
   "dashboard/portal": "My care",
 };
 const roles: Record<string, string[]> = {
-  DOCTOR: ["pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
+  DOCTOR: ["visits/beds","pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
   RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
   LAB:["visits"],RADIOLOGY:["visits"],
-  NURSE:["visits"],
+  NURSE:["visits","visits/beds"],
   PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
   PATIENT: ["dashboard/portal"],
 };

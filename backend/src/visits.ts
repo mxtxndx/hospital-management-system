@@ -14,6 +14,11 @@ import {
 } from "@nestjs/common";
 import { IsOptional, IsUUID, Length, IsIn } from "class-validator";
 import { PrismaService } from "./prisma/prisma.service";
+class BedDetails {
+ @Length(1,60) ward!:string
+ @Length(1,60) room!:string
+ @Length(1,60) code!:string
+}
 class CheckIn {
   @IsUUID() patientId!: string;
   @IsUUID() doctorId!: string;
@@ -49,6 +54,19 @@ class Action {
 @Controller("visits")
 export class VisitsController {
   constructor(private db: PrismaService) {}
+
+ @Get('beds') async beds(@Req() req:any){
+ if(!['ADMIN','NURSE','DOCTOR'].includes(req.user.role))throw new ForbiddenException()
+ const [beds,occupied]=await this.db.$transaction([this.db.bed.findMany({orderBy:[{ward:'asc'},{room:'asc'},{code:'asc'}]}),this.db.visit.findMany({where:{bed:{not:null}},select:{bed:true}})])
+ const used=new Set(occupied.map(o=>o.bed))
+ return beds.map(b=>({id:b.id,ward:b.ward,room:b.room,code:b.code,status:used.has(b.code)?'Occupied':b.serviceable?'Available':'Maintenance'}))
+ }
+ @Post('beds') registerBed(@Req() req:any,@Body() data:BedDetails){
+ if(req.user.role!=='ADMIN')throw new ForbiddenException()
+ const code=data.code.trim().toUpperCase()
+ if(!code)throw new ConflictException()
+ return this.db.bed.create({data:{...data,code}})
+ }
   @Post() create(@Req() req: any, @Body() data: CheckIn) {
     if (["DOCTOR","NURSE","LAB","RADIOLOGY"].includes(req.user.role)) throw new ForbiddenException();
     return this.db.visit.create({ data });
@@ -101,6 +119,7 @@ export class VisitsController {
         const previous=await tx.visitEvent.findFirst({where:{visitId:id,kind:data.kind==='LAB_VERIFY'?'LAB_RESULT':'IMAGING_REPORT'},orderBy:{createdAt:'desc'}})
         if(!previous||previous.actorId===req.user.id)throw new ForbiddenException('A different staff member must verify')
       }
+      if(newBed&&!await tx.bed.findFirst({where:{code:newBed,serviceable:true}}))throw new ConflictException('Select a registered bed')
       const changed = await tx.visit.updateMany({
         where: {
           id,

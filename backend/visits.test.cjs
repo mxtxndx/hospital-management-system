@@ -8,7 +8,7 @@ test("queue restrictions and transition ordering", async () => {
   const visits = new VisitsController({
     $transaction: (fn) =>
       fn({
-        visit: {
+        bed:{findFirst:async()=>({})},visit: {
           updateMany: async ({ where, data }) => {
             if (where.status !== status || (where.doctor?.userId??"d") !== "d")
               return { count: 0 };
