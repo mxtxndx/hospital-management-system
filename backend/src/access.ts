@@ -630,8 +630,8 @@ export class Summary {
       select: { contact: true, smsOptIn: true },
     });
   }
-  @Get("medicines") medicines(@Req() req: any) {
-    return this.db.prescription.findMany({
+  @Get("medicines") async medicines(@Req() req: any) {
+    const orders = await this.db.prescription.findMany({
       where: { visit: { patient: { accountId: req.user.id } } },
       select: {
         id: true,
@@ -639,8 +639,14 @@ export class Summary {
         directions: true,
         quantity: true,
         remaining: true,
+        stoppedAt: true,
       },
     });
+    return orders.map((r) => ({
+      ...r,
+      remaining: r.stoppedAt ? 0 : r.remaining,
+      status: r.stoppedAt ? "Stopped" : r.remaining ? "Open" : "Filled",
+    }));
   }
   @Get("receipts") receipts(@Req() req: any) {
     return this.db.payment.findMany({

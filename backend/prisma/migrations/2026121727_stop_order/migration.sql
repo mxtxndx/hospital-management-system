@@ -1,0 +1,1 @@
+ALTER TABLE "Prescription" ADD COLUMN "stoppedAt" TIMESTAMP(3), ADD COLUMN "stopReason" TEXT;

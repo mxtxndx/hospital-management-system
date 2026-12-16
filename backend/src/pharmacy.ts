@@ -118,6 +118,28 @@ export class PharmacyController {
       data: { ...data, remaining: data.quantity, authorId: req.user.id },
     });
   }
+  @Patch("prescriptions/:id/stop")
+  async stopOrder(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: Recall,
+  ) {
+    if (req.user.role !== "DOCTOR") throw new ForbiddenException();
+    const reason = input.reason.trim();
+    if (reason.length < 3) throw new ConflictException("Record a reason");
+    const changed = await this.db.prescription.updateMany({
+      where: {
+        id,
+        authorId: req.user.id,
+        stoppedAt: null,
+        remaining: { gt: 0 },
+      },
+      data: { stoppedAt: new Date(), stopReason: reason },
+    });
+    if (!changed.count)
+      throw new ConflictException("Review the prescription status");
+    return changed;
+  }
   @Get("prescriptions") async prescriptions(@Req() req: any) {
     const rows = await this.db.prescription.findMany({
       where: req.user.role === "DOCTOR" ? { authorId: req.user.id } : {},
@@ -131,6 +153,9 @@ export class PharmacyController {
       directions: r.directions,
       quantity: r.quantity,
       remaining: r.remaining,
+      status: r.stoppedAt ? "Stopped" : r.remaining ? "Open" : "Filled",
+      stoppedAt: r.stoppedAt,
+      stopReason: r.stopReason,
     }));
   }
   @Post("dispensing") dispense(@Body() data: Fill, @Req() req: any) {
@@ -142,7 +167,7 @@ export class PharmacyController {
       });
       const decrease = { decrement: quantity };
       const order = await tx.prescription.updateMany({
-        where: { id: rx.id, remaining: { gte: quantity } },
+        where: { id: rx.id, stoppedAt: null, remaining: { gte: quantity } },
         data: { remaining: decrease },
       });
       const batch = await tx.batch.updateMany({

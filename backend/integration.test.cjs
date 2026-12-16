@@ -1004,6 +1004,30 @@ test("clinical access and revocation", async (t) => {
     "Updated instructions",
   );
   assert.ok(!JSON.stringify(publicCopy).includes("Internal review"));
+  const stopOrder = (id) =>
+    pharmacy.stopOrder({ user: { role: "DOCTOR", id } }, order.id, {
+      reason: "Synthetic reason",
+    });
+  await assert.rejects(stopOrder(other.id));
+  await oneWinner(() => stopOrder(doc.userId));
+  const activeLot = await db.batch.findUniqueOrThrow({
+    where: { purchaseId: incoming.id },
+  });
+  await assert.rejects(
+    pharmacy.dispense(
+      { batchId: activeLot.id, prescriptionId: order.id, quantity: 1 },
+      staff,
+    ),
+  );
+  assert.equal(
+    (await db.batch.findUniqueOrThrow({ where: { id: activeLot.id } }))
+      .quantity,
+    7,
+  );
+  const stopped = (await summary.medicines({ user }))[0];
+  assert.equal(stopped.status, "Stopped");
+  assert.equal(stopped.remaining, 0);
+  assert.equal(stopped.stopReason, undefined);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

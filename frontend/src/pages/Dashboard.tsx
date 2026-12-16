@@ -683,7 +683,7 @@ function View() {
                                 o.state !== "Expired" &&
                                 o.quantity > 0
                               : f === "prescriptionId"
-                                ? o.remaining > 0
+                                ? o.status === "Open" && o.remaining > 0
                                 : [
                                       "operations/shifts",
                                       "operations/leave",
@@ -1090,6 +1090,41 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "pharmacy/prescriptions" &&
+                        role === "DOCTOR" &&
+                        k === "status" &&
+                        r.status === "Open" && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              const reason = prompt(
+                                "Reason for stopping " + r.name,
+                              );
+                              if (
+                                !reason ||
+                                !confirm(
+                                  "Block further dispensing on this order?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                await api.patch(
+                                  "/pharmacy/prescriptions/" + r.id + "/stop",
+                                  { reason },
+                                );
+                                reload((n) => n + 1);
+                              } catch {
+                                setError("Review the order status and reason.");
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            Stop dispensing
+                          </Button>
+                        )}
                       {page === "operations/claims" &&
                         k === "status" &&
                         r.status === "SUBMITTED" && (

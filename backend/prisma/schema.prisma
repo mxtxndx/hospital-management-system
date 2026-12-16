@@ -295,6 +295,8 @@ model Batch {
 }
 
 model Prescription {
+ stoppedAt DateTime?
+ stopReason String?
   id         String        @id @default(uuid())
   itemId     String
   item       InventoryItem @relation(fields: [itemId], references: [id])
