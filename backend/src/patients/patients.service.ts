@@ -9,9 +9,9 @@ export class PatientsService {
     return this.prisma.patient.create({ data });
   }
 
-  async findAll(skip = 0, take = 10, search="") {
+  async findAll(userId:string|undefined,skip = 0, take = 10, search="") {
     return this.prisma.patient.findMany({
-      where:{OR:[{name:{contains:search,mode:"insensitive"}},{contact:{contains:search}}]},orderBy:{createdAt:"desc"},skip,
+      where:{...(userId?{appointments:{some:{doctor:{userId}}}}:{}),OR:[{name:{contains:search,mode:"insensitive"}},{contact:{contains:search}}]},orderBy:{createdAt:"desc"},skip,
       take,
       select:{id:true,name:true,age:true,gender:true,contact:true},
     });

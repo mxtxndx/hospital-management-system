@@ -1,5 +1,5 @@
 import {
-  Controller,
+  Controller, Post, Param, ParseUUIDPipe,
   Get,
   Injectable,
   ExecutionContext,
@@ -35,18 +35,32 @@ export class Access extends AuthGuard("jwt") {
     await super.canActivate(ctx);
     const user = await this.db.user.findUnique({
       where: { id: req.user.id },
-      select: { id: true, role: true },
+      select: { id: true, role: true, sessionVersion:true, doctor:{select:{id:true}} },
     });
-    if (!user) throw new UnauthorizedException();
+    if (!user || user.sessionVersion!==req.user.version) throw new UnauthorizedException();
     req.user = user;
     const permissions = roles[user.role] || [];
-    const allowed =
+    let allowed =
       req.method !== "DELETE" &&
       (user.role === "ADMIN" ||
         (req.method !== "DELETE" &&
           ((resource === "summary" && method === "summary") ||
             permissions.includes(resource) ||
             permissions.includes(req.method + " " + resource))));
+
+    if(resource==='summary' && method==='logout') allowed=true
+    if(user.role==='DOCTOR' && ['medical-records','appointments','patients'].includes(resource)){
+      const doctorId=user.doctor?.id
+      if(!doctorId) allowed=false
+      else if(method==='create'){
+        allowed=allowed && req.body.doctorId===doctorId && resource==='medical-records' && typeof req.body.patientId==='string' &&
+          !!await this.db.appointment.findFirst({where:{doctorId,patientId:req.body.patientId,status:{in:['BOOKED','COMPLETED']}}})
+      } else if(req.params.id || req.params.patientId){
+        const id=req.params.id
+        if(resource==='medical-records' && id) allowed=allowed && !!await this.db.medicalRecord.findFirst({where:{id,doctorId}})
+        else allowed=allowed && !!await this.db.appointment.findFirst({where:{doctorId,...(resource==='appointments'?{id}:{patientId:id||req.params.patientId})}})
+      }
+    }
     await this.audit.log(
       user.id,
       (allowed ? "REQUEST " : "DENIED ") + resource + "." + method,
@@ -61,6 +75,10 @@ export class Summary {
     private db: PrismaService,
     private audit: AuditService,
   ) {}
+  @Post('logout') logout(@Req() req:any){return this.revoke(req.user.id)}
+  @Post('revoke/:id') revoke(@Param('id',ParseUUIDPipe) id:string){
+    return this.db.user.update({where:{id},data:{sessionVersion:{increment:1}},select:{id:true}})
+  }
   @Get("audit") logs() {
     return this.audit.getLogs(0, 100);
   }

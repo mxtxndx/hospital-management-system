@@ -1,3 +1,4 @@
+import { Req } from '@nestjs/common'
 import * as D from '../inputs'
 import {
     Controller,
@@ -28,8 +29,8 @@ export class AppointmentsController {
     }
 
     @Get()
-    findAll() {
-        return this.appointmentsService.findAll();
+    findAll(@Req() req:any,) {
+        return this.appointmentsService.findAll(req.user.role==='DOCTOR'?req.user.id:undefined,);
     }
 
     @Get(':id')

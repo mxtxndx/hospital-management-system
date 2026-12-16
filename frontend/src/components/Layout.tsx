@@ -1,3 +1,4 @@
+import api from '../services/api'
 import React from 'react'
 import {
     Box,
@@ -26,7 +27,8 @@ const Layout = ({ children }: LayoutProps) => {
     const userJson = localStorage.getItem('user')
     const user = userJson ? JSON.parse(userJson) : null
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        await api.post('/dashboard/logout').catch(()=>undefined)
         localStorage.removeItem('access_token')
         localStorage.removeItem('user')
         navigate('/login')

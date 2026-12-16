@@ -1,3 +1,4 @@
+import { Req } from '@nestjs/common'
 import * as D from '../inputs'
 import {
   Controller,
@@ -14,7 +15,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { PatientsService } from './patients.service';
 
 @Controller('patients')
-@UseGuards(AuthGuard('jwt'))
+
 export class PatientsController {
   constructor(private patientsService: PatientsService) {}
 
@@ -24,11 +25,11 @@ export class PatientsController {
   }
 
   @Get()
-  async findAll(
+  async findAll(@Req() req:any,
     @Query('search') search?: string, @Query('skip') skip?: string,
     @Query('take') take?: string,
   ) {
-    return this.patientsService.findAll(
+    return this.patientsService.findAll(req.user.role==='DOCTOR'?req.user.id:undefined,
       parseInt(skip || '0'),
       Math.min(100,parseInt(take || '10')), search,
     );

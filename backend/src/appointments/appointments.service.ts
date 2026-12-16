@@ -45,9 +45,8 @@ export class AppointmentsService {
         });
     }
 
-    async findAll() {
-        return this.prisma.appointment.findMany({
-            include: {
+    async findAll(userId:string|undefined,) {
+        return this.prisma.appointment.findMany({where:userId?{doctor:{userId}}:{},include: {
                 patient: {select:{id:true,name:true}},
                 doctor: {
                     include: { user: {select:{id:true,name:true}} },

@@ -1,3 +1,4 @@
+import { Req } from '@nestjs/common'
 import * as D from '../inputs'
 import {
     Controller,
@@ -24,13 +25,13 @@ export class MedicalRecordsController {
     }
 
     @Get()
-    findAll() {
-        return this.recordsService.findAll();
+    findAll(@Req() req:any,) {
+        return this.recordsService.findAll(req.user.role==='DOCTOR'?req.user.id:undefined,);
     }
 
     @Get('patient/:patientId')
-    findByPatient(@Param('patientId', ParseUUIDPipe) patientId: string) {
-        return this.recordsService.findByPatient(patientId);
+    findByPatient(@Req() req:any,@Param('patientId', ParseUUIDPipe) patientId: string) {
+        return this.recordsService.findByPatient(patientId,req.user.role==='DOCTOR'?req.user.id:undefined);
     }
 
     @Get(':id')

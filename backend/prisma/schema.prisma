@@ -29,6 +29,7 @@ enum BillStatus {
 }
 
 model User {
+  sessionVersion Int @default(0)
   id            String   @id @default(uuid())
   name          String
   email         String   @unique

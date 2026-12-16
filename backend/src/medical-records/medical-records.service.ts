@@ -22,9 +22,8 @@ export class MedicalRecordsService {
         });
     }
 
-    async findAll() {
-        return this.prisma.medicalRecord.findMany({
-            include: {
+    async findAll(userId:string|undefined,) {
+        return this.prisma.medicalRecord.findMany({where:userId?{doctor:{userId}}:{},include: {
                 patient: {select:{id:true,name:true}},
                 doctor: {
                     include: { user: {select:{id:true,name:true}} },
@@ -34,9 +33,9 @@ export class MedicalRecordsService {
         });
     }
 
-    async findByPatient(patientId: string) {
+    async findByPatient(patientId: string,userId?:string) {
         return this.prisma.medicalRecord.findMany({
-            where: { patientId },
+            where: { patientId, ...(userId?{doctor:{userId}}:{}) },
             include: {
                 doctor: {
                     include: { user: {select:{id:true,name:true}} },

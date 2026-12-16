@@ -22,7 +22,7 @@ export class AuthService {
   async login(user: any) {
     const payload = {
       email: user.email,
-      sub: user.id,
+      sub: user.id, version:user.sessionVersion,
       role: user.role,
     };
     return {
