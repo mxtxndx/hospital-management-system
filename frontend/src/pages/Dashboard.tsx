@@ -299,6 +299,7 @@ function View() {
         "operations/payroll",
         "operations/payables",
         "operations/settlements",
+        "operations/claims",
         "dashboard/cashbook",
         "dashboard/operations",
         "dashboard/reports",
@@ -356,6 +357,13 @@ function View() {
       {page === "billing/receipts" && admin && Array.isArray(data) && (
         <Reconciliation rows={rows} />
       )}
+      {page === "operations/claims" && (
+        <Text>
+          Insurer net includes insurance payments and reversals on the linked
+          invoice. Outstanding amounts include all payers and do not establish
+          insurer liability.
+        </Text>
+      )}
       {page === "dashboard/cashbook" && (
         <Text>
           Net collections by UTC day, cashier and payment method. Reversals are
@@ -366,6 +374,7 @@ function View() {
         "operations/payroll",
         "operations/payables",
         "operations/settlements",
+        "operations/claims",
         "dashboard/cashbook",
         "dashboard/operations",
         "dashboard/stock-outlook",

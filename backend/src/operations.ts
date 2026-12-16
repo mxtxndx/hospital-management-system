@@ -352,8 +352,35 @@ export class OperationsController {
       throw new ConflictException();
     return this.db.claim.create({ data });
   }
-  @Get("claims") claims() {
-    return this.db.claim.findMany();
+  @Get("claims") async claims() {
+    const rows = await this.db.claim.findMany({
+      include: {
+        bill: {
+          select: {
+            status: true,
+            totalAmount: true,
+            paidAmount: true,
+            payments: {
+              where: { method: "INSURANCE" },
+              select: { amount: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ insurer: "asc" }, { reference: "asc" }],
+    });
+    return rows.map(({ bill, ...claim }) => ({
+      ...claim,
+      invoiceStatus: bill.status,
+      invoiceTotal: bill.totalAmount.toFixed(2),
+      insurerNet: bill.payments
+        .reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0))
+        .toFixed(2),
+      invoiceOutstanding:
+        bill.status === "CANCELLED"
+          ? "0.00"
+          : bill.totalAmount.minus(bill.paidAmount).toFixed(2),
+    }));
   }
   @Post("purchases") order(@Body() data: Purchase) {
     return this.db.purchase.create({ data });

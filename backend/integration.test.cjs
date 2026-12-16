@@ -277,6 +277,20 @@ test("clinical access and revocation", async (t) => {
   await ops.decide(claim.id, { status: "SUBMITTED" });
   await ops.decide(claim.id, { status: "APPROVED" });
   assert.equal((await billing.findOne(pending.id)).status, "PENDING");
+  const claimRow = async () =>
+    (await ops.claims()).find((r) => r.id === claim.id);
+  const remittance = await billing.recordPayment(
+    pending.id,
+    12.35,
+    doc.userId,
+    "INSURANCE",
+    randomUUID(),
+  );
+  assert.equal((await claimRow()).insurerNet, "12.35");
+  assert.equal((await claimRow()).invoiceOutstanding, "37.65");
+  await billing.reverse(remittance.id, "Synthetic test", doc.userId);
+  assert.equal((await claimRow()).insurerNet, "0.00");
+  assert.equal((await claimRow()).invoiceOutstanding, "50.00");
   const purchase = await ops.order({
     supplier: "Test",
     itemId: item.id,

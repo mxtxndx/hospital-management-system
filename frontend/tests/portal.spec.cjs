@@ -208,6 +208,13 @@ test("live patient export and booking, then administrator registration, booking 
     await entries.fill("MTN,AB,1\nMTN,AB,2");
     await page.getByText("Compare receipts").click();
     await expect(page.getByText(/duplicate references/)).toBeVisible();
+    await page.route("**/api/operations/claims",route=>route.fulfill({json:[{id:"claim",status:"APPROVED",insurerNet:"12.35",invoiceOutstanding:"37.65"}]}));
+    await page.getByRole("link",{name:"Insurance claims",exact:true}).click();
+ const csvDownload=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Export CSV"}).click();
+ const csv=require("node:fs").readFileSync(await (await csvDownload).path(),"utf8");
+ expect(csv).toContain("insurerNet");
+ expect(csv).toContain("invoiceOutstanding");
   } finally {
     await app.close();
   }
