@@ -20,6 +20,7 @@ import { Link, useLocation } from "react-router-dom";
 import api from "../services/api";
 
 const forms: Record<string, string[]> = {
+  "billing/receipts":[],
   visits:["patientId","doctorId"],
   patients: ["name", "age", "gender", "contact"],
   doctors: ["userId", "specialization"],

@@ -1,0 +1,19 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {BillingService}=require('./dist/billing/billing.service')
+const {Prisma}=require('@prisma/client')
+test('partial payment, settlement and duplicate rejection',async()=>{
+ const bill={paidAmount:new Prisma.Decimal(0),totalAmount:new Prisma.Decimal('0.30'),status:'PENDING'}
+ const payments=[]
+ const service=new BillingService({$transaction:fn=>fn({bill:{
+ findUniqueOrThrow:async()=>bill,
+ updateMany:async({data})=>{Object.assign(bill,data);return {count:1}}
+ },payment:{create:async({data})=>payments.push(data)}})})
+ await service.recordPayment('b',0.1,'c')
+ assert.equal(bill.status,'PENDING')
+ await assert.rejects(service.recordPayment('b',1,'c'))
+ await service.recordPayment('b',0.2,'c')
+ assert.equal(bill.status,'PAID')
+ await assert.rejects(service.recordPayment('b',0.2,'c'))
+ assert.equal(payments.length,2)
+})

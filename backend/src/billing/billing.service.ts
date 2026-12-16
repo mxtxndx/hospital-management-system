@@ -85,6 +85,12 @@ export class BillingService {
       return tx.payment.create({ data: { amount, cashierId, billId: id } });
     });
   }
+  receipts(){
+    return this.prisma.payment.findMany({
+      orderBy:{createdAt:'desc'},
+      select:{id:true,billId:true,amount:true,createdAt:true,cashierId:true,bill:{select:{patient:{select:{name:true}}}}}
+    }).then(rows=>rows.map(({id,bill,...payment})=>({receipt:id,patient:bill.patient.name,...payment})))
+  }
   async cancelBill(id: string) {
     return this.prisma.bill.update({
       where: { id, status: "PENDING", paidAmount: 0 },

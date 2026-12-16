@@ -22,6 +22,9 @@ export class BillingController {
         return this.billingService.create(createBillDto);
     }
 
+    @Get('receipts')
+    receipts(){return this.billingService.receipts()}
+
     @Get()
     findAll() {
         return this.billingService.findAll();
