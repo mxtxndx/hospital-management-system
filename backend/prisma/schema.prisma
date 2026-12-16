@@ -91,6 +91,7 @@ model Doctor {
 }
 
 model Appointment {
+ duration Int @default(30)
   id            String              @id @default(uuid())
   patientId     String
   doctorId      String

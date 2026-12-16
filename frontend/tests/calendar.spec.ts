@@ -38,11 +38,11 @@ for (const width of [1366, 390])
     await page.locator("[name=patient]").selectOption("p");
     await page.locator("[name=doctor]").selectOption("d");
     await page.getByText("Save appointment").click();
-    await expect(page.locator("time")).toHaveText("09:00");
+    await expect(page.locator("time")).toContainText("09:00");
     await page.getByText("Reschedule", { exact: true }).click();
     await page.locator("[name=date]").fill("2030-04-02T12:30");
     await page.getByText("Save appointment").click();
-    await expect(page.locator("time")).toHaveText("12:30");
+    await expect(page.locator("time")).toContainText("12:30");
     expect(slots[0].date).toBe("2030-04-02T09:30:00.000Z");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

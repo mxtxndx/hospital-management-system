@@ -4,6 +4,7 @@ import api from "../services/api";
 type Doctor = { id: string; user: { name: string } };
 type Patient = { id: string; name: string; contact: string };
 type Slot = {
+ duration:number;
   id: string;
   patient: Patient;
   doctor: Doctor;
@@ -97,7 +98,7 @@ export default function Calendar({
     } catch (e: any) {
       fail(
         e.response?.status === 409
-          ? "This time is no longer available. Choose another slot."
+          ? "Check for overlapping appointments or a time outside the doctor’s shifts."
           : "Could not save. Check your selection and try again.",
       );
     } finally {
@@ -139,7 +140,7 @@ export default function Calendar({
             if (editing)
               save(
                 "/appointments/" + editing.id + "/reschedule",
-                { date: date.toISOString() },
+                { duration:Number(values.get("duration")), date: date.toISOString() },
                 date,
               );
             else
@@ -148,7 +149,7 @@ export default function Calendar({
                 {
                   patientId: values.get("patient"),
                   doctorId: values.get("doctor"),
-                  date: date.toISOString(),
+                  duration:Number(values.get("duration")), date: date.toISOString(),
                 },
                 date,
               );
@@ -191,7 +192,7 @@ export default function Calendar({
             </>
           )}
           <label>
-            Start time
+            Duration (minutes)<input type="number" required min={1} max={1440} name="duration" defaultValue={editing?.duration??30}/></label><label>Start time
             <input
               required
               name="date"
@@ -214,7 +215,7 @@ export default function Calendar({
       {ready && !today.length && !error && <p>No appointments for this day.</p>}
       {today.map((s) => (
         <div className="slot" key={s.id}>
-          <time>{time(new Date(s.date))}</time>
+          <time>{time(new Date(s.date))}<small>{s.duration??30} min</small></time>
           <div>
             <b>{s.patient.name}</b>
             <small>{s.doctor.user.name}</small>

@@ -1,3 +1,4 @@
+import {schedule} from './appointments/appointments.service'
 import { Body, ConflictException,Header,NotFoundException } from "@nestjs/common";
 import { IsUUID, IsISO8601, Length } from "class-validator";
 class BookingRequest {
@@ -231,8 +232,8 @@ export class Summary {
     const patient=await this.db.patient.findUniqueOrThrow({where:{accountId:req.user.id}})
     const date=new Date(data.date)
     if(+date<=Date.now())throw new ConflictException('Choose a future appointment')
-    try{return await this.db.appointment.create({data:{doctorId:data.doctorId,patientId:patient.id,date},select:{id:true,date:true}})}
-    catch(e:any){if(e.code==='P2002')throw new ConflictException('Slot unavailable'); throw e}
+    const booking=await schedule(this.db,{doctorId:data.doctorId,patientId:patient.id,date})
+    return {id:booking.id,date:booking.date}
   }
   @Post('contact') contact(@Req() req:any,@Body() data:Contact){
     return this.db.patient.update({where:{accountId:req.user.id},data:{contact:data.contact},select:{contact:true}})

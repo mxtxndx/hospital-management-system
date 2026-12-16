@@ -45,6 +45,7 @@ export class UpdatePatients {
   @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) contact?: string;
 }
 export class CreateAppointments {
+ @ValidateIf((_,v)=>v!==undefined) @IsInt() @Min(1) @Max(1440) duration?:number
   @IsUUID() patientId!: string;
   @IsUUID() doctorId!: string;
   @IsISO8601({ strict: true }) date!: string;
@@ -109,7 +110,7 @@ export class UpdateBilling {
   items?: Line[];
 }
 
-export class MoveBooking { @IsISO8601({strict:true}) date!:string }
+export class MoveBooking { @ValidateIf((_,v)=>v!==undefined) @IsInt() @Min(1) @Max(1440) duration?:number; @IsISO8601({strict:true}) date!:string }
 
 export class Settlement extends Payment {
  @IsIn(['CASH','CARD','BANK','MTN','AIRTEL','INSURANCE']) method!:string

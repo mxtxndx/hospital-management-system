@@ -149,7 +149,7 @@ test("clinical access and revocation", async (t) => {
   assert.equal((await db.batch.findUniqueOrThrow({where:{id:batch.id}})).quantity,3)
   assert.equal((await db.prescription.findUniqueOrThrow({where:{id:order.id}})).remaining,2)
   const ops=app.get(require('./dist/operations').OperationsController)
-  const shift={userId:doc.userId,department:'Test',starts:'2030-01-01T09:00:00Z',ends:'2030-01-01T17:00:00Z'}
+  const shift={userId:doc.userId,department:'Test',starts:'2020-01-01T09:00:00Z',ends:'2020-01-01T17:00:00Z'}
   await ops.shift(shift)
   await assert.rejects(ops.shift(shift))
   const pending=await billing.create({patientId:other.id,items:[{description:'Test',amount:50}]})
@@ -189,6 +189,8 @@ test("clinical access and revocation", async (t) => {
   assert.equal(exported.telecom[0].value,'12345')
   assert.equal(exported.birthDate,undefined)
   await assert.rejects(summary.demographics({user:{id:other.id}}))
+  await assert.rejects(summary.book({user},{doctorId:doc.id,date:'2099-01-01T12:45:00Z'}))
+  await summary.book({user},{doctorId:doc.id,date:'2099-01-01T13:00:00Z'})
   const portal=await summary.portal({user})
   assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
   assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'SUCCESS AppointmentsController.reschedule'}}),1)
