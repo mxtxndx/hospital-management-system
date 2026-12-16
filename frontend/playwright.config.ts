@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
   use: {
-    channel: "msedge",
+    channel: process.env.HMS_BROWSER === "chromium" ? undefined : "msedge",
     baseURL: "http://127.0.0.1:5189",
     timezoneId: "Africa/Kampala",
   },

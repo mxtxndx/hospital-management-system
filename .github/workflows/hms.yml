@@ -1,0 +1,53 @@
+name: HMS verification
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main, codex/hms-roadmap]
+permissions:
+  contents: read
+concurrency:
+  group: hms-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hms_test
+          POSTGRES_PASSWORD: ephemeral_ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hms_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:ephemeral_ci_only@127.0.0.1:5432/hms_test
+      HMS_E2E: "1"
+      HMS_BRANCH: ci
+      HMS_SMS_ENABLED: "false"
+      HMS_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: npx prisma generate
+        working-directory: backend
+      - run: npx prisma migrate deploy
+        working-directory: backend
+      - run: npm run test:foundation --workspace=backend
+      - run: npm run test:postgres --workspace=backend
+      - run: npm run frontend:build
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npx playwright test --reporter=list --timeout=45000
+        working-directory: frontend

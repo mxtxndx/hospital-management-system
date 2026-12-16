@@ -27,7 +27,7 @@ Back up and restore to staging first. Check duplicate BOOKED rows for each docto
 
 Use a disposable database. From the backend directory run npm run test:foundation and npm run test:postgres. The latter requires the isolated hms_test database. Test users, visits, and transactions are retained in the test database.
 
-In frontend run npx playwright test. The default configuration uses Microsoft Edge with Kampala time. The calendar tests use simulated API responses at 390 and 1366 pixels. Set HMS_E2E=1 and supply DATABASE_URL pointing to hms_test on 127.0.0.1 to include the live portal test. Compile the backend first. The browser test starts NestJS on an ephemeral loopback port and redirects API calls to it. It uses generated credentials.
+In frontend run npx playwright test. The HMS verification workflow runs against a fresh PostgreSQL 16 database and bundled Chromium on GitHub Actions. Use HMS_BROWSER=chromium to select that browser locally after installing Playwright Chromium. The default configuration uses Microsoft Edge with Kampala time. The calendar tests use simulated API responses at 390 and 1366 pixels. Set HMS_E2E=1 and supply DATABASE_URL pointing to hms_test on 127.0.0.1 to include the live portal test. Compile the backend first. The browser test starts NestJS on an ephemeral loopback port and redirects API calls to it. It uses generated credentials.
 
 ## Operational scope
 
