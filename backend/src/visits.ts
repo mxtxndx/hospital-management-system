@@ -67,6 +67,7 @@ class Observations {
   @IsOptional() @IsNumber() weightKg?: number;
 }
 class Action {
+  @IsOptional() @Length(36, 36) resultId?: string;
   @IsOptional()
   @IsObject()
   @ValidateNested()
@@ -304,7 +305,7 @@ export class VisitsController {
       ].includes(data.kind)
     )
       throw new ForbiddenException();
-    const { bed, observations, ...rest } = data;
+    const { bed, observations, resultId, ...rest } = data;
     if (
       data.studyUid != null &&
       (req.user.role !== "RADIOLOGY" ||
@@ -331,23 +332,6 @@ export class VisitsController {
         : undefined;
     const [from, to] = steps[data.kind];
     return this.db.$transaction(async (tx) => {
-      if (data.kind.endsWith("_VERIFY") || data.kind.endsWith("_RETURN")) {
-        if (!data.note.trim())
-          throw new ConflictException(
-            "Enter a verification note or return reason",
-          );
-        const previous = await tx.visitEvent.findFirst({
-          where: {
-            visitId: id,
-            kind: data.kind.startsWith("LAB_")
-              ? "LAB_RESULT"
-              : "IMAGING_REPORT",
-          },
-          orderBy: { createdAt: "desc" },
-        });
-        if (!previous || previous.actorId === req.user.id)
-          throw new ForbiddenException("A different staff member must verify");
-      }
       if (
         newBed &&
         !(
@@ -370,6 +354,28 @@ export class VisitsController {
         data: { status: to, bed: newBed },
       });
       if (!changed.count) throw new ConflictException("Refresh visit status");
+      // Check the reviewed version while holding the visit row lock. A mismatch rolls back the transition.
+      if (data.kind.endsWith("_VERIFY") || data.kind.endsWith("_RETURN")) {
+        if (!data.note.trim())
+          throw new ConflictException(
+            "Enter a verification note or return reason",
+          );
+        const previous = await tx.visitEvent.findFirst({
+          where: {
+            visitId: id,
+            kind: data.kind.startsWith("LAB_")
+              ? "LAB_RESULT"
+              : "IMAGING_REPORT",
+          },
+          orderBy: { createdAt: "desc" },
+        });
+        if (!previous || !resultId || previous.id !== resultId)
+          throw new ConflictException(
+            "Result changed. Refresh and review the current result.",
+          );
+        if (previous.actorId === req.user.id)
+          throw new ForbiddenException("A different staff member must verify");
+      }
       return tx.visitEvent.create({
         data: {
           visitId: id,

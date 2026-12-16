@@ -21,7 +21,7 @@ test("queue restrictions and transition ordering", async () => {
           },
         },
         visitEvent: {
-          findFirst: async () => ({ actorId: "second" }),
+          findFirst: async () => ({ id: "result", actorId: "second" }),
           create: ({ data }) => events.push(data),
         },
       }),
@@ -29,6 +29,7 @@ test("queue restrictions and transition ordering", async () => {
   const act = (kind) =>
     visits.event({ user: { role: "ADMIN", id: "d" } }, "v", {
       kind,
+      resultId: "result",
       note: "Test",
       bed: "A/1",
     });

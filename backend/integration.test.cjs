@@ -142,7 +142,7 @@ test("clinical access and revocation", async (t) => {
             studyUid: "https://invalid.example",
           }),
         );
-      await svc.event(lab, visit.id, {
+      const initial = await svc.event(lab, visit.id, {
         kind,
         note: "Synthetic",
         ...(imaging ? { studyUid: "2.25.123" } : {}),
@@ -160,25 +160,39 @@ test("clinical access and revocation", async (t) => {
         );
       }
       const verification = {
+        resultId: initial.id,
         kind: imaging ? "IMAGING_VERIFY" : "LAB_VERIFY",
         note: "Verified",
       };
       await assert.rejects(svc.event(lab, visit.id, verification));
       const reviewer = await technician();
       const correction = {
+        resultId: initial.id,
         kind: imaging ? "IMAGING_RETURN" : "LAB_RETURN",
         note: "Check source",
       };
       await assert.rejects(svc.event(lab, visit.id, correction));
       await svc.event(reviewer, visit.id, correction);
       await assert.rejects(svc.event(reviewer, visit.id, verification));
-      await svc.event(lab, visit.id, {
+      const revised = await svc.event(lab, visit.id, {
         kind,
         note: "Corrected",
         ...(imaging ? { studyUid: "2.25.124" } : {}),
       });
       await assert.rejects(svc.event(lab, visit.id, verification));
-      await svc.event(reviewer, visit.id, verification);
+      for (const stale of [
+        verification,
+        correction,
+        { ...verification, resultId: undefined },
+      ])
+        await assert.rejects(
+          svc.event(reviewer, visit.id, stale),
+          /Result changed/,
+        );
+      await svc.event(reviewer, visit.id, {
+        ...verification,
+        resultId: revised.id,
+      });
       assert.equal(
         await db.visitEvent.count({ where: { visitId: visit.id, kind } }),
         2,

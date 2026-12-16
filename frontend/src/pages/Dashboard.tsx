@@ -984,11 +984,19 @@ function View() {
                 ["WAITING", "INPATIENT"].includes(v.status)) &&
               v.status !== "CLOSED" && (
                 <form
+                  key={v.events?.at(-1)?.id}
                   onSubmit={(e) => {
                     e.preventDefault();
                     save(e.currentTarget, "/visits/" + v.id + "/event", true);
                   }}
                 >
+                  {v.status.endsWith("_VERIFY") && (
+                    <input
+                      type="hidden"
+                      name="resultId"
+                      value={v.events.at(-1)?.id ?? ""}
+                    />
+                  )}
                   {role === "RADIOLOGY" && v.status === "IMAGING_PENDING" && (
                     <Input
                       name="studyUid"
