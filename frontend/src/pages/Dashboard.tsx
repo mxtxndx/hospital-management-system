@@ -1091,6 +1091,37 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "dashboard/links" && k === "account" && (
+                        <Button
+                          isDisabled={busy}
+                          onClick={async () => {
+                            if (
+                              !confirm(
+                                "Remove access for " +
+                                  r.account.email +
+                                  " to record " +
+                                  r.recordNumber +
+                                  " and end all account sessions?",
+                              )
+                            )
+                              return;
+                            setBusy(true);
+                            try {
+                              await api.post(
+                                "/dashboard/links/" + r.id + "/remove",
+                                { userId: r.accountId },
+                              );
+                              reload((n) => n + 1);
+                            } catch {
+                              setError("Check account and patient link.");
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          Remove access
+                        </Button>
+                      )}
                       {page === "pharmacy/batches" &&
                         k === "state" &&
                         ["Expired", "Recalled"].includes(r.state) &&
@@ -1359,7 +1390,10 @@ function View() {
                       {["date", "starts", "ends", "createdAt"].includes(k) &&
                       r[k]
                         ? new Date(r[k]).toLocaleString()
-                        : r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
+                        : r[k]?.email ||
+                          r[k]?.user?.name ||
+                          r[k]?.name ||
+                          String(r[k] ?? "—")}
                     </Td>
                   ))}
                   {page === "dashboard/portal" && (

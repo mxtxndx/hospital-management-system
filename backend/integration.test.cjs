@@ -1053,6 +1053,28 @@ test("clinical access and revocation", async (t) => {
   assert.equal(movements.length, 1);
   assert.equal(movements[0].before, 1);
   assert.equal(movements[0].after, 0);
+  await summary.setConsent(patientReq, { enabled: true });
+  const versionBefore = (
+    await db.user.findUniqueOrThrow({ where: { id: user.id } })
+  ).sessionVersion;
+  await assert.rejects(summary.unlink(other.id, { userId: user.id }));
+  assert.equal(
+    (await db.user.findUniqueOrThrow({ where: { id: user.id } }))
+      .sessionVersion,
+    versionBefore,
+  );
+  await oneWinner(() => summary.unlink(mine.id, { userId: user.id }));
+  assert.equal(
+    (await db.user.findUniqueOrThrow({ where: { id: user.id } }))
+      .sessionVersion,
+    versionBefore + 1,
+  );
+  assert.equal(
+    (await db.patient.findUniqueOrThrow({ where: { id: mine.id } })).smsOptIn,
+    false,
+  );
+  assert.deepEqual(await summary.portal(patientReq), []);
+  assert.deepEqual(await summary.reports(patientReq), []);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

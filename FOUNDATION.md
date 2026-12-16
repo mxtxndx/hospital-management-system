@@ -21,7 +21,7 @@ Before setting NODE_ENV to production, provision an independent random Base32 TO
 
 ## Upgrade rehearsal
 
-Back up and restore to staging first. Check duplicate BOOKED rows for each doctor and timestamp. Reconcile decimal rounding and historical paid balances separately. Old balances do not create payment rows. Review account roles and rotate JWT_SECRET. Account linking requires staff to verify patient identity before confirming. Review linked accounts before enabling patient access.
+Back up and restore to staging first. Check duplicate BOOKED rows for each doctor and timestamp. Reconcile decimal rounding and historical paid balances separately. Old balances do not create payment rows. Review account roles and rotate JWT_SECRET. Account linking requires staff to verify patient identity before confirming. Review linked accounts before enabling patient access. Adding and removing a link revoke existing sessions for that account and reset SMS consent. Removing access retains the underlying patient record and cannot recall previous downloads.
 
 ## Browser and database checks
 

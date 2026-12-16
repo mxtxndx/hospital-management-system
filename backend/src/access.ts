@@ -37,6 +37,9 @@ class BookingRequest {
 class Contact {
   @Length(3, 100) contact!: string;
 }
+class RemoveLink {
+  @IsUUID() userId!: string;
+}
 class AccountLink {
   @IsUUID() patientId!: string;
   @IsUUID() userId!: string;
@@ -301,23 +304,57 @@ export class Summary {
     ];
   }
   @Post("links") async link(@Body() data: AccountLink) {
-    const account = await this.db.user.findUnique({
-      where: { id: data.userId },
+    try {
+      return await this.db.$transaction(async (tx) => {
+        const account = await tx.user.updateMany({
+          where: { id: data.userId, role: "PATIENT", suspended: false },
+          data: { sessionVersion: { increment: 1 } },
+        });
+        if (!account.count)
+          throw new ConflictException("Select an active patient account");
+        const linked = await tx.patient.updateMany({
+          where: { id: data.patientId, accountId: null },
+          data: { accountId: data.userId, smsOptIn: false },
+        });
+        if (!linked.count)
+          throw new ConflictException("Patient missing or already linked");
+        return { id: data.patientId, count: linked.count };
+      });
+    } catch (error: any) {
+      if (error.code === "P2002")
+        throw new ConflictException("Account already linked");
+      throw error;
+    }
+  }
+  @Post("links/:id/remove") async unlink(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: RemoveLink,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const user = await tx.user.updateMany({
+        where: { id: input.userId, role: "PATIENT" },
+        data: { sessionVersion: { increment: 1 } },
+      });
+      if (!user.count) throw new ConflictException("Check patient account");
+      const removed = await tx.patient.updateMany({
+        where: { id, accountId: input.userId },
+        data: { accountId: null, smsOptIn: false },
+      });
+      if (!removed.count)
+        throw new ConflictException("Link changed. Refresh before removing.");
+      return { id };
     });
-    if (account?.role !== "PATIENT")
-      throw new ConflictException("Patient account required");
-    const linked = await this.db.patient.updateMany({
-      where: { id: data.patientId, accountId: null },
-      data: { accountId: data.userId },
-    });
-    if (!linked.count)
-      throw new ConflictException("Patient missing or already linked");
-    return linked;
   }
   @Get("links") links() {
     return this.db.patient.findMany({
       where: { accountId: { not: null } },
-      select: { name: true, accountId: true },
+      select: {
+        id: true,
+        recordNumber: true,
+        name: true,
+        accountId: true,
+        account: { select: { email: true } },
+      },
     });
   }
 
