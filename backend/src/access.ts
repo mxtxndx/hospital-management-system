@@ -20,6 +20,7 @@ import { PrismaService } from "./prisma/prisma.service";
 import { AuditService } from "./audit/audit.service";
 
 const roles: Record<string, string[]> = {
+  NURSE:["visits"],
   RECEPTIONIST: ["visits", "patients", "appointments", "GET doctors"],
   DOCTOR: [
     "visits",

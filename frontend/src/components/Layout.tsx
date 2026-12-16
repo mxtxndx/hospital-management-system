@@ -62,6 +62,7 @@ const titles: Record<string, string> = {
 const roles: Record<string, string[]> = {
   DOCTOR: ["appointments", "visits", "patients", "doctors", "medical-records"],
   RECEPTIONIST: ["patients", "doctors", "visits", "appointments"],
+  NURSE:["visits"],
   PHARMACIST: ["inventory"],
   PATIENT: ["dashboard/portal"],
 };

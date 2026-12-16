@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum UserRole {
+ NURSE
   ADMIN
   DOCTOR
   RECEPTIONIST
@@ -228,6 +229,7 @@ model Visit {
  events VisitEvent[]
 }
 model VisitEvent {
+ observations Json?
  id String @id @default(uuid())
  visitId String
  visit Visit @relation(fields:[visitId], references:[id], onDelete:Restrict)

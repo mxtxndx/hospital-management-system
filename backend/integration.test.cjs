@@ -90,7 +90,7 @@ test("clinical access and revocation", async (t) => {
           "Content-Type": "application/json",
           Authorization: "Bearer " + token,
         },
-        body: JSON.stringify({ kind, note: "Test", bed: doc.id }),
+        body: JSON.stringify({ kind, observations:kind==="TRIAGE"?{pulseBpm:72}:undefined, note: "Test", bed: doc.id }),
       },
     );
     assert.equal(response.status, expected, await response.text());
@@ -110,6 +110,7 @@ test("clinical access and revocation", async (t) => {
   const closed = await db.visit.findUnique({ where: { id: visit.id } });
   assert.equal(closed.status, "CLOSED");
   assert.equal(closed.bed, null);
+  assert.equal((await db.visitEvent.findFirstOrThrow({where:{visitId:visit.id,kind:"TRIAGE"}})).observations.pulseBpm,72)
   const {BillingService}=require('./dist/billing/billing.service')
   const {InventoryService}=require('./dist/inventory/inventory.service')
   const billing=app.get(BillingService)

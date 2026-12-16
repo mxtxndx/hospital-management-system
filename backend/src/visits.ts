@@ -1,3 +1,5 @@
+import {IsNumber,ValidateNested,IsObject} from 'class-validator'
+import {Type} from 'class-transformer'
 import {
   Controller,
   Get,
@@ -31,7 +33,15 @@ export const steps = {
   CONSULT: ["TRIAGED", "CONSULTED"],
   CLOSE: ["CONSULTED", "CLOSED"],
 };
+class Observations {
+ @IsOptional() @IsNumber() temperatureC?:number
+ @IsOptional() @IsNumber() pulseBpm?:number
+ @IsOptional() @IsNumber() systolicMmHg?:number
+ @IsOptional() @IsNumber() diastolicMmHg?:number
+ @IsOptional() @IsNumber() weightKg?:number
+}
 class Action {
+ @IsOptional() @IsObject() @ValidateNested() @Type(()=>Observations) observations?:Observations
   @IsOptional() @Length(0, 60) bed?: string;
   @IsIn(Object.keys(steps)) kind!: keyof typeof steps;
   @Length(1, 4000) note!: string;
@@ -40,7 +50,7 @@ class Action {
 export class VisitsController {
   constructor(private db: PrismaService) {}
   @Post() create(@Req() req: any, @Body() data: CheckIn) {
-    if (req.user.role === "DOCTOR") throw new ForbiddenException();
+    if (["DOCTOR","NURSE"].includes(req.user.role)) throw new ForbiddenException();
     return this.db.visit.create({ data });
   }
   @Get() queue(@Req() req: any) {
@@ -64,7 +74,10 @@ export class VisitsController {
     @Body() data: Action,
   ) {
     if (req.user.role === "RECEPTIONIST") throw new ForbiddenException();
-    const { bed, ...event } = data;
+    if(req.user.role==='NURSE'&&!['TRIAGE','WARD_ROUND'].includes(data.kind))throw new ForbiddenException()
+    const {bed,observations,...rest}=data
+    if(observations&&!['TRIAGE','WARD_ROUND'].includes(data.kind))throw new ConflictException('Observations require triage or a ward round')
+    const event={...rest,...(observations?{observations:{...observations}}:{})}
     const moving = ["ADMIT", "TRANSFER"].includes(data.kind);
     if (moving && !bed?.trim())
       throw new ConflictException("Specify ward and bed");

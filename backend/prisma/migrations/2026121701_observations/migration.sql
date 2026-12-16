@@ -1,0 +1,2 @@
+ALTER TABLE "VisitEvent" ADD COLUMN "observations" JSONB;
+ALTER TYPE "UserRole" ADD VALUE 'NURSE';

@@ -64,7 +64,7 @@ function View() {
   const [offset, setOffset] = useState(0);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
-  const fields = forms[page] || [];
+  const fields = role==="NURSE"?[]:forms[page] || [];
   useEffect(() => {
     let live = true;
     setData(null);
@@ -115,6 +115,14 @@ function View() {
     const body: any = Object.fromEntries(new FormData(form));
     for (const k in body)
       if (types[k] === "number" || k === "quantity") body[k] = Number(body[k]);
+    if(page==='visits'){
+      const observations:Record<string,number>={}
+      for(const k of ['temperatureC','pulseBpm','systolicMmHg','diastolicMmHg','weightKg']){
+        if(body[k])observations[k]=Number(body[k])
+        delete body[k]
+      }
+      if(Object.keys(observations).length)body.observations=observations
+    }
     if (body.date) body.date = new Date(body.date).toISOString();
     if (page === "billing" && !patch) {
       body.items = [{ description: body.description, amount: body.amount }];
@@ -241,7 +249,7 @@ function View() {
                       {[
                         "DOCTOR",
                         "RECEPTIONIST",
-                        "PHARMACIST",
+                        "NURSE","PHARMACIST",
                         "ADMIN",
                         "PATIENT",
                       ].map((r) => (
@@ -287,10 +295,10 @@ function View() {
             </Heading>
             {v.events?.map((event: any) => (
               <Text key={event.id}>
-                {event.kind} — {event.note}
+                {new Date(event.createdAt).toLocaleString()} · {event.kind} — {event.note} {Object.entries(event.observations||{}).map(([k,v])=>label(k)+' '+v).join(' · ')}
               </Text>
             ))}
-            {role !== "RECEPTIONIST" && v.status !== "CLOSED" && (
+            {role !== "RECEPTIONIST" && (role!=="NURSE"||["WAITING","INPATIENT"].includes(v.status)) && v.status !== "CLOSED" && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -313,7 +321,7 @@ function View() {
                     CONSULT: "TRIAGED",
                     CLOSE: "CONSULTED",
                   })
-                    .filter(([, status]) => status === v.status)
+                    .filter(([kind,status]) => status===v.status&&(role!=="NURSE"||["TRIAGE","WARD_ROUND"].includes(kind)))
                     .map(([kind]) => (
                       <option key={kind}>{kind}</option>
                     ))}
@@ -322,6 +330,7 @@ function View() {
                   name="bed"
                   placeholder="Ward / bed code for admission or transfer"
                 />
+                {['WAITING','INPATIENT'].includes(v.status)&&<SimpleGrid minChildWidth="125px" spacing={2}>{Object.entries({temperatureC:'Temp (°C)',pulseBpm:'Pulse (bpm)',systolicMmHg:'Systolic (mmHg)',diastolicMmHg:'Diastolic (mmHg)',weightKg:'Weight (kg)'}).map(([k,title])=><label key={k}>{title}<Input type="number" step="any" name={k}/></label>)}</SimpleGrid>}
                 <Input required name="note" placeholder="Visit note" />
                 <Button type="submit" isDisabled={busy}>
                   Record
