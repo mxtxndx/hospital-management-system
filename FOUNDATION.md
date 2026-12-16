@@ -53,7 +53,7 @@ The assigned doctor can release separate discharge instructions to the linked pa
 
 - Patients can cancel their own future bookings after confirmation. A change of appointment time invalidates a pending cancellation.
 
-- Calendar drafts stay in the open form during connection loss. On reconnection the schedule reloads. Check the schedule before resubmitting, especially after an interrupted save. Leaving the page discards the draft. There is no persistent offline queue.
+- Staff can explicitly save one encrypted new booking per account and branch on a trusted browser using HTTPS or localhost. Use a separate strong passphrase. Losing it makes the draft unrecoverable. Data remains after logout until deleted or successfully submitted from the restored form. Reconnect and reload the calendar before restoring. Review the schedule and patient before saving. There is no automatic submission or offline app launch.
 - Clinical corrections preserve previous versions, reasons and editors. Cash closeouts track expected and counted funds by cashier.
 - Admins can record leave, monthly payroll and supplier invoices with partial settlements. Payroll uses entered allowances and deductions. Tax calculation, transfers and automated reconciliation remain outside this workflow.
 - SMS consent can be withdrawn and resets after contact or ownership changes. The reminder list is a masked preview. No SMS is sent.

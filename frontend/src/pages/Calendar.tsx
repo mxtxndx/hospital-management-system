@@ -22,6 +22,15 @@ export default function Calendar({
   compact?: boolean;
   canBook: boolean;
 }) {
+  const identity = JSON.parse(localStorage.getItem("user") || "{}");
+  const storageKey = "hms.booking.v1." + identity.branch + "." + identity.id;
+  const [saved, mark] = useState(() => !!localStorage.getItem(storageKey));
+  const [draft, restore] = useState<{
+    patient: Patient;
+    doctor: string;
+    date: string;
+    duration: number;
+  }>();
   const [day, select] = useState(new Date());
   const [slots, setSlots] = useState<Slot[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -73,6 +82,10 @@ export default function Calendar({
     };
   }, [revision, online]);
   useEffect(() => {
+    if (editing === null && draft && !search) {
+      setPatients([draft.patient]);
+      return;
+    }
     if (editing !== null) return;
     let live = true;
     setPatients([]);
@@ -92,7 +105,116 @@ export default function Calendar({
       live = false;
       clearTimeout(timeout);
     };
-  }, [editing, search]);
+  }, [editing, search, draft]);
+  function discard() {
+    localStorage.removeItem(storageKey);
+    mark(false);
+    restore(undefined);
+  }
+  async function protect(form?: HTMLFormElement) {
+    const field = document.getElementById(
+      "booking-passphrase",
+    ) as HTMLInputElement;
+    const password = field.value;
+    field.value = "";
+    if (password.length < 12) return fail("Use at least 12 characters.");
+    lock(true);
+    fail("");
+    try {
+      const encoder = new TextEncoder();
+      const owner = JSON.parse(localStorage.getItem("user") || "{}");
+      const additionalData = encoder.encode(
+        JSON.stringify([storageKey, owner.branch, owner.id, owner.email]),
+      );
+      const bytes = form
+        ? crypto.getRandomValues(new Uint8Array(28))
+        : Uint8Array.from(atob(localStorage.getItem(storageKey)!), (c) =>
+            c.charCodeAt(0),
+          );
+      const secret = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(password),
+        "PBKDF2",
+        false,
+        ["deriveKey"],
+      );
+      const key = await crypto.subtle.deriveKey(
+        {
+          name: "PBKDF2",
+          salt: bytes.slice(0, 16),
+          iterations: 600000,
+          hash: "SHA-256",
+        },
+        secret,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"],
+      );
+      const params = {
+        name: "AES-GCM",
+        iv: bytes.slice(16, 28),
+        additionalData,
+      };
+      if (form) {
+        const values = new FormData(form);
+        const payload = JSON.stringify({
+          patient: values.get("patient"),
+          doctor: values.get("doctor"),
+          duration: Number(values.get("duration")),
+          date: new Date(String(values.get("date"))).toISOString(),
+        });
+        const cipher = await crypto.subtle.encrypt(
+          params,
+          key,
+          encoder.encode(payload),
+        );
+        localStorage.setItem(
+          storageKey,
+          btoa(String.fromCharCode(...bytes, ...new Uint8Array(cipher))),
+        );
+        mark(true);
+        edit(undefined);
+        restore(undefined);
+        query("");
+      } else {
+        const data = JSON.parse(
+          new TextDecoder().decode(
+            await crypto.subtle.decrypt(params, key, bytes.slice(28)),
+          ),
+        );
+        if (
+          !doctors.some((d) => d.id === data.doctor) ||
+          !/^[a-zA-Z0-9-]+$/.test(data.patient)
+        )
+          throw Error();
+        const patient = (await api.get("/patients/" + data.patient)).data;
+        if (patient.id !== data.patient) throw Error();
+        const when = new Date(data.date);
+        setPatients([patient]);
+        restore({
+          ...data,
+          patient,
+          date:
+            when.getFullYear() +
+            "-" +
+            pad(when.getMonth() + 1) +
+            "-" +
+            pad(when.getDate()) +
+            "T" +
+            time(when),
+        });
+        select(when);
+        query("");
+        edit(null);
+      }
+    } catch {
+      fail(
+        "Draft unavailable. Check your passphrase, account, connection and browser storage.",
+      );
+    } finally {
+      lock(false);
+    }
+  }
   const month = day.getMonth(),
     year = day.getFullYear();
   const start = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -114,6 +236,7 @@ export default function Calendar({
         method: url === "/appointments" ? "POST" : "PATCH",
         data: body,
       });
+      if (url === "/appointments" && draft) discard();
       if (date) select(date);
       edit(undefined);
       query("");
@@ -142,7 +265,14 @@ export default function Calendar({
           <Link to="/appointments">Open calendar →</Link>
         ) : (
           canBook && (
-            <button className="primary" onClick={() => edit(null)}>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => {
+                restore(undefined);
+                edit(null);
+              }}
+            >
               + Book appointment
             </button>
           )
@@ -152,6 +282,18 @@ export default function Calendar({
         {Intl.DateTimeFormat().resolvedOptions().timeZone} ·{" "}
         {ready ? today.length + " appointments" : "Loading"}
       </small>
+      {!compact &&
+        canBook &&
+        (editing === null || (saved && editing === undefined)) && (
+          <label style={{ display: "block" }}>
+            Draft passphrase (12+ characters, separate from login)
+            <input
+              id="booking-passphrase"
+              type="password"
+              autoComplete="new-password"
+            />
+          </label>
+        )}
       {!online && (
         <p role="status">
           Offline. Schedule may be outdated. Unsaved changes stay only in this
@@ -167,6 +309,28 @@ export default function Calendar({
         >
           Retry schedule
         </button>
+      )}
+      {saved && canBook && !compact && editing === undefined && (
+        <div>
+          <p>
+            Encrypted draft on this device. Review the schedule before
+            submitting.
+          </p>
+          <button
+            disabled={busy || !online || !ready}
+            onClick={() => protect()}
+          >
+            Restore draft
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => {
+              if (confirm("Delete the saved draft?")) discard();
+            }}
+          >
+            Delete draft
+          </button>
+        </div>
       )}
       {editing !== undefined && !compact && (
         <form
@@ -213,7 +377,11 @@ export default function Calendar({
               </label>
               <label>
                 Patient
-                <select name="patient" required defaultValue="">
+                <select
+                  name="patient"
+                  required
+                  defaultValue={draft?.patient.id || ""}
+                >
                   <option value="">Select patient</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -224,7 +392,11 @@ export default function Calendar({
               </label>
               <label>
                 Clinician
-                <select required name="doctor" defaultValue={doctor}>
+                <select
+                  required
+                  name="doctor"
+                  defaultValue={draft?.doctor ?? doctor}
+                >
                   <option value="">Select doctor</option>
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -243,7 +415,7 @@ export default function Calendar({
               min={1}
               max={1440}
               name="duration"
-              defaultValue={editing?.duration ?? 30}
+              defaultValue={editing?.duration ?? draft?.duration ?? 30}
             />
           </label>
           <label>
@@ -253,16 +425,40 @@ export default function Calendar({
               name="date"
               type="datetime-local"
               defaultValue={
+                (!editing && draft?.date) ||
                 key(day) +
-                "T" +
-                (editing ? time(new Date(editing.date)) : "09:00")
+                  "T" +
+                  (editing ? time(new Date(editing.date)) : "09:00")
               }
             />
           </label>
           <button className="primary" disabled={busy || !online || !ready}>
             Save appointment
           </button>{" "}
-          <button type="button" onClick={() => edit(undefined)}>
+          {!editing && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(e) => {
+                const form = e.currentTarget.form!;
+                if (
+                  form.reportValidity() &&
+                  (!saved || confirm("Replace the saved draft on this device?"))
+                )
+                  protect(form);
+              }}
+            >
+              Keep encrypted draft
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              restore(undefined);
+              edit(undefined);
+            }}
+          >
             Dismiss
           </button>
         </form>

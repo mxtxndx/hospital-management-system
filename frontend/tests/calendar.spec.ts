@@ -25,11 +25,13 @@ for (const width of [1366, 390])
         });
       if (r.method() === "PATCH") slots[0].date = r.postDataJSON().date;
       return route.fulfill({
-        json: p.endsWith("/doctors")
-          ? [doctor]
-          : p.endsWith("/patients")
-            ? [patient]
-            : slots,
+        json: p.endsWith("/patients/p")
+          ? patient
+          : p.endsWith("/doctors")
+            ? [doctor]
+            : p.endsWith("/patients")
+              ? [patient]
+              : slots,
       });
     });
     await page.goto("/appointments");
@@ -41,7 +43,16 @@ for (const width of [1366, 390])
     await page.context().setOffline(true);
     await expect(save).toBeDisabled();
     await expect(page.getByText(/Offline\./)).toBeVisible();
+    await page.locator("#booking-passphrase").fill("synthetic test phrase");
+    await page.getByText("Keep encrypted draft").click();
+    await expect(page.getByText("Restore draft")).toBeVisible();
     await page.context().setOffline(false);
+    await page.reload();
+    await page.locator("#booking-passphrase").fill("incorrect passphrase");
+    await page.getByText("Restore draft").click();
+    await expect(page.getByText(/Draft unavailable/)).toBeVisible();
+    await page.locator("#booking-passphrase").fill("synthetic test phrase");
+    await page.getByText("Restore draft").click();
     await expect(save).toBeEnabled();
     await expect(page.locator("[name=patient]")).toHaveValue("p");
     await expect(page.locator("[name=doctor]")).toHaveValue("d");
