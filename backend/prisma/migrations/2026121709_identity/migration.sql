@@ -1,0 +1,1 @@
+ALTER TABLE "Patient" ADD COLUMN "recordNumber" SERIAL UNIQUE, ADD COLUMN "birthDate" DATE, ADD COLUMN "emergencyContact" TEXT;

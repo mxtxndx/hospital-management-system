@@ -54,6 +54,9 @@ model User {
 }
 
 model Patient {
+ recordNumber Int @unique @default(autoincrement())
+ birthDate DateTime? @db.Date
+ emergencyContact String?
  accountId String? @unique
  account User? @relation(fields:[accountId],references:[id],onDelete:Restrict)
   visits Visit[]

@@ -199,6 +199,12 @@ test("clinical access and revocation", async (t) => {
   await assert.rejects(summary.demographics({user:{id:other.id}}))
   await assert.rejects(summary.book({user},{doctorId:doc.id,date:'2099-01-01T12:45:00Z'}))
   await summary.book({user},{doctorId:doc.id,date:'2099-01-01T13:00:00Z'})
+  const patients=app.get(require('./dist/patients/patients.service').PatientsService)
+  const registration={name:randomUUID(),birthDate:'2001-04-05',gender:'F',contact:'1234'}
+  const registered=await patients.create({...registration})
+  await assert.rejects(patients.create({...registration}))
+  const found=await patients.findAll(undefined,0,100,String(registered.recordNumber))
+  assert.ok(found.some(r=>r.id===registered.id&&r.birthDate==='2001-04-05'))
   const portal=await summary.portal({user})
   assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
   assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'SUCCESS AppointmentsController.reschedule'}}),1)

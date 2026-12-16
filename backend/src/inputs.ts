@@ -1,4 +1,4 @@
-import { IsIn } from 'class-validator'
+import { IsIn, Matches } from 'class-validator'
 import {
   IsUUID,
   IsInt,
@@ -28,13 +28,17 @@ class Line extends Payment {
   @Length(1, 200) description!: string;
   @ValidateIf((_, v) => v !== undefined) @IsUUID() itemId?: string;
 }
-export class CreatePatients {
+class Demographics {
+ @ValidateIf((_,v)=>v!==undefined) @Length(0,160) emergencyContact?:string
+ @ValidateIf((_,v)=>v!==undefined) @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsISO8601({strict:true}) birthDate?:string
+}
+export class CreatePatients extends Demographics {
   @Length(1, 2000) name!: string;
-  @IsInt() @Min(0) @Max(130) age!: number;
+  @ValidateIf(o=>!o.birthDate||o.age!==undefined) @IsInt() @Min(0) @Max(130) age?: number;
   @Length(1, 2000) gender!: string;
   @Length(1, 2000) contact!: string;
 }
-export class UpdatePatients {
+export class UpdatePatients extends Demographics {
   @ValidateIf((_, v) => v !== undefined) @Length(1, 2000) name?: string;
   @ValidateIf((_, v) => v !== undefined)
   @IsInt()

@@ -220,10 +220,10 @@ export class Summary {
   @Header('Content-Type','application/fhir+json')
   @Header('Cache-Control','no-store')
   async demographics(@Req() req:any){
-   const person=await this.db.patient.findUnique({where:{accountId:req.user.id},select:{id:true,name:true,gender:true,contact:true}})
+   const person=await this.db.patient.findUnique({where:{accountId:req.user.id},select:{id:true,name:true,gender:true,contact:true,birthDate:true,recordNumber:true}})
    if(!person) throw new NotFoundException()
    const gender:Record<string,string>={m:'male',f:'female',male:'male',female:'female',other:'other'}
-   return {resourceType:'Patient',id:person.id,name:[{text:person.name}],telecom:[{value:person.contact}],gender:gender[person.gender.trim().toLowerCase()]||'unknown'}
+   return {resourceType:'Patient',id:person.id,identifier:[{value:String(person.recordNumber)}],birthDate:person.birthDate?.toISOString().slice(0,10),name:[{text:person.name}],telecom:[{value:person.contact}],gender:gender[person.gender.trim().toLowerCase()]||'unknown'}
   }
   @Get('reports') async reports(@Req() req:any){
     const rows=await this.db.releasedReport.findMany({where:{visit:{patient:{accountId:req.user.id}}},select:{id:true,createdAt:true,event:{select:{kind:true}},summary:true},orderBy:{createdAt:'desc'}})

@@ -28,7 +28,7 @@ const forms: Record<string, string[]> = {
   "dashboard/portal":["doctorId","date"],"dashboard/contact":["contact"],
   "visits/beds":["ward","room","code"],
   visits: ["patientId", "doctorId"],
-  patients: ["name", "age", "gender", "contact"],
+  patients: ["name","birthDate", "age", "gender", "contact","emergencyContact"],
   doctors: ["userId", "specialization"],
   appointments: ["patientId", "doctorId", "date"],
   "medical-records": ["patientId", "doctorId", "diagnosis", "prescription"],
@@ -46,6 +46,7 @@ const label = (key: string) =>
     .replace(/([A-Z])/g, " $1")
     .replace(/[-/]/g, " ");
 const types: Record<string, string> = {
+ birthDate:"date",
   starts:"datetime-local",ends:"datetime-local",expiry:"date",quantity:"number",age: "number",
   stock: "number",
   amount: "number",
@@ -122,6 +123,7 @@ function View() {
     setBusy(true);
     setError("");
     const body: any = Object.fromEntries(new FormData(form));
+    if(page==="patients"){if(!body.birthDate)delete body.birthDate; if(body.birthDate||body.age==="")delete body.age}
     for (const k in body)
       if (types[k] === "number" || k === "quantity") body[k] = Number(body[k]);
     if(page==='visits'){
@@ -149,7 +151,8 @@ function View() {
       setEditing(null);
       form.reset();
       reload((x) => x + 1);
-    } catch {
+    } catch (e:any) {
+      if(e.response?.status===409){setError(e.response.data.message);return}
       setError("Unable to save. Check the values and refresh before retrying.");
     } finally {
       setBusy(false);
@@ -260,7 +263,7 @@ function View() {
             <SimpleGrid minChildWidth="175px" spacing={3} alignItems="end">
               {fields.map((f) => (
                 <label key={f} style={{ textTransform: "capitalize" }}>
-                  {label(f)}
+                  {f==="age"?"Age if DOB unknown":label(f)}
                   {options[f] ? (
                     <Select required name={f} placeholder="Choose">
                       {options[f]
@@ -293,7 +296,7 @@ function View() {
                     </Select>
                   ) : (
                     <Input
-                      required
+                      required={!(page==="patients"&&["birthDate","age","emergencyContact"].includes(f))}
                       name={f}
                       defaultValue={editing?.[f]}
                       type={types[f] || "text"}
@@ -313,7 +316,7 @@ function View() {
         )}
       {page === "patients" && (
         <Input
-          placeholder="Search name or contact"
+          placeholder="Search record number, name or contact"
           value={search}
           onChange={(e) => {
             setOffset(0);
