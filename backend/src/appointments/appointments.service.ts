@@ -89,6 +89,17 @@ export async function schedule(db: PrismaService, input: Booking) {
         const doctor = await tx.doctor.findUniqueOrThrow({
           where: { id: doctorId },
         });
+        if (
+          await tx.staffLeave.findFirst({
+            where: {
+              userId: doctor.userId,
+              status: "APPROVED",
+              starts: { lt: end },
+              ends: { gt: date },
+            },
+          })
+        )
+          throw new ConflictException("Doctor on leave");
         const shifts = await tx.shift.findMany({
           where: { userId: doctor.userId, ends: { gt: new Date() } },
         });

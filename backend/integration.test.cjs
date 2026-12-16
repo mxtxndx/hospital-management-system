@@ -377,6 +377,31 @@ test("clinical access and revocation", async (t) => {
       (row) => row.entries === 2 && Number(row.net) === 0,
     ),
   );
+  const absence = {
+    userId: doc.userId,
+    category: "Annual",
+    starts: "2099-02-02T09:00:00Z",
+    ends: "2099-02-02T17:00:00Z",
+  };
+  const request = await ops.requestLeave(absence);
+  await ops.leaveDecision(request.id, { status: "APPROVED" });
+  await assert.rejects(
+    ops.shift({ ...shift, starts: absence.starts, ends: absence.ends }),
+    /leave/,
+  );
+  await assert.rejects(
+    summary.book({ user }, { doctorId: doc.id, date: absence.starts }),
+    /leave/,
+  );
+  const blocked = await ops.requestLeave({
+    ...absence,
+    starts: "2099-01-01T12:40:00Z",
+    ends: "2099-01-01T12:50:00Z",
+  });
+  await assert.rejects(
+    ops.leaveDecision(blocked.id, { status: "APPROVED" }),
+    /Reschedule/,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

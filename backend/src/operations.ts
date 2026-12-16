@@ -37,9 +37,81 @@ class Decision {
   ])
   status!: string;
 }
+class LeaveRequest {
+  @IsUUID() userId!: string;
+  @Length(1, 80) category!: string;
+  @IsISO8601() starts!: string;
+  @IsISO8601() ends!: string;
+}
 @Controller("operations")
 export class OperationsController {
   constructor(private db: PrismaService) {}
+
+  @Get("leave") leaveList() {
+    return this.db.staffLeave.findMany({
+      include: { user: { select: { name: true } } },
+      orderBy: { starts: "desc" },
+    });
+  }
+  @Post("leave") async requestLeave(@Body() data: LeaveRequest) {
+    const starts = new Date(data.starts),
+      ends = new Date(data.ends);
+    if (
+      starts >= ends ||
+      !(await this.db.user.findFirst({
+        where: { id: data.userId, role: { not: "PATIENT" } },
+      }))
+    )
+      throw new ConflictException("Check employee and dates");
+    return this.db.staffLeave.create({ data: { ...data, starts, ends } });
+  }
+  @Patch("leave/:id/status") leaveDecision(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: Decision,
+  ) {
+    return this.db.$transaction(
+      async (tx) => {
+        const row = await tx.staffLeave.findUniqueOrThrow({ where: { id } });
+        if (
+          row.status !== "SUBMITTED" ||
+          !["APPROVED", "REJECTED"].includes(input.status)
+        )
+          throw new ConflictException(
+            "Leave already decided or invalid decision",
+          );
+        if (input.status === "APPROVED") {
+          const { starts, ends, userId } = row;
+          const overlap = {
+            userId,
+            starts: { lt: ends },
+            ends: { gt: starts },
+          };
+          if (
+            (await tx.shift.findFirst({ where: overlap })) ||
+            (await tx.staffLeave.findFirst({
+              where: { ...overlap, status: "APPROVED" },
+            }))
+          )
+            throw new ConflictException("Overlapping leave or shift");
+          const bookings = await tx.appointment.findMany({
+            where: {
+              doctor: { userId },
+              date: { gt: new Date(+starts - 86400000), lt: ends },
+              status: "BOOKED",
+            },
+          });
+          if (bookings.some((a) => +a.date + a.duration * 60000 > +starts))
+            throw new ConflictException("Reschedule booked appointments first");
+        }
+        return tx.staffLeave.update({
+          where: { id, status: "SUBMITTED" },
+          data: { status: input.status },
+        });
+      },
+      { isolationLevel: "Serializable" },
+    );
+  }
+
   @Post("shifts") shift(@Body() input: Shift) {
     const starts = new Date(input.starts),
       ends = new Date(input.ends);
@@ -51,6 +123,12 @@ export class OperationsController {
           starts: { lt: ends },
           ends: { gt: starts },
         };
+        if (
+          await tx.staffLeave.findFirst({
+            where: { ...where, status: "APPROVED" },
+          })
+        )
+          throw new ConflictException("Approved leave");
         if (await tx.shift.findFirst({ where }))
           throw new ConflictException("Shift overlaps");
         return tx.shift.create({ data: { ...input, starts, ends } });

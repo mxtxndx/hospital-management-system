@@ -25,6 +25,7 @@ const forms: Record<string, string[]> = {
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
   "operations/claims": ["billId", "insurer", "reference"],
+  "operations/leave": ["userId", "category", "starts", "ends"],
   "operations/shifts": ["userId", "department", "starts", "ends"],
   "operations/purchases": ["itemId", "supplier", "quantity"],
   "dashboard/portal": ["doctorId", "date"],
@@ -239,7 +240,11 @@ function View() {
   const action =
     page === "billing/receipts" && admin
       ? "reverse"
-      : ["operations/claims", "operations/purchases"].includes(page)
+      : [
+            "operations/claims",
+            "operations/purchases",
+            "operations/leave",
+          ].includes(page)
         ? "status"
         : page === "appointments"
           ? "status"
@@ -392,7 +397,10 @@ function View() {
                             ? o.state !== "Expired" && o.quantity > 0
                             : f === "prescriptionId"
                               ? o.remaining > 0
-                              : page === "operations/shifts"
+                              : [
+                                    "operations/shifts",
+                                    "operations/leave",
+                                  ].includes(page)
                                 ? o.role !== "PATIENT"
                                 : f !== "userId" ||
                                   o.role ===

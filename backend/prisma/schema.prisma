@@ -33,6 +33,7 @@ enum BillStatus {
 }
 
 model User {
+ leaves StaffLeave[]
   shifts         Shift[]
   patient        Patient?
   otpCounter     BigInt   @default(0)
@@ -341,4 +342,14 @@ model ReleasedReport {
   releasedBy String
   summary    String
   createdAt  DateTime   @default(now())
+}
+
+model StaffLeave {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id])
+ category String
+ starts DateTime
+ ends DateTime
+ status String @default("SUBMITTED")
 }
