@@ -241,7 +241,7 @@ function View() {
  <Heading size="sm">#{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}</Heading>
  {v.events?.map((event:any)=><Text key={event.id}>{event.kind} — {event.note}</Text>)}
  {role!=="RECEPTIONIST"&&v.status!=="CLOSED"&&<form onSubmit={e=>{e.preventDefault();save(e.currentTarget,"/visits/"+v.id+"/event",true)}}>
- <Select name="kind">{Object.entries({WAITING:"TRIAGE",TRIAGED:"CONSULT",CONSULTED:"CLOSE"}).filter(([status])=>status===v.status).map(([,kind])=><option key={kind}>{kind}</option>)}</Select>
+ <Select name="kind">{Object.entries({LAB_ORDER:'CONSULTED',LAB_RESULT:'LAB_PENDING',LAB_REVIEW:'LAB_REVIEW',IMAGING_ORDER:'CONSULTED',IMAGING_REPORT:'IMAGING_PENDING',IMAGING_REVIEW:'IMAGING_REVIEW',TRIAGE:"WAITING",CONSULT:"TRIAGED",CLOSE:"CONSULTED"}).filter(([,status])=>status===v.status).map(([kind])=><option key={kind}>{kind}</option>)}</Select>
  <Input required name="note" placeholder="Visit note"/><Button type="submit" isDisabled={busy}>Record</Button></form>}
  </Box>)}
       {page!=="visits"&&Array.isArray(data) && (
