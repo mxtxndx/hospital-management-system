@@ -42,3 +42,13 @@ In frontend run npx playwright test. The default configuration uses Microsoft Ed
 ## Outstanding work
 
 Live mobile money, SMS, insurer exchange, imaging archives, multi-site isolation, offline synchronization and clinical AI are not connected. No credentials or patient data should be sent to external providers during local tests. Forecasts use historical averages. Full payroll, leave, supplier accounting, cash drawer closeout, clinical amendments, consent management and production recovery validation remain outside this checkpoint.
+
+## PostgreSQL archive utility
+
+Run from the repository root. Use PostgreSQL client utilities matching your server. Supply PGHOST, PGPORT, PGUSER, PGDATABASE and a protected password file. Set PG_BIN if the tools are outside PATH. Inject HMS_BACKUP_KEY as a random 32-byte key encoded in hexadecimal from a secret store. Keep a separate recoverable copy of the key. Never commit it.
+
+    node backend/archive.cjs backup /protected/unique-name.hmsbackup
+    node backend/archive.cjs verify /protected/unique-name.hmsbackup
+    node backend/archive.cjs restore /protected/unique-name.hmsbackup hms_restore_rehearsal
+
+Use fresh file and database names. Verification authenticates the encrypted bytes. Restore verifies first and then uses a new database and a single transaction. A failed restore can leave an empty database. Only restore archives from trusted sources. This covers the database, excluding ownership, grants and external attachment files. Restore to a separate test environment and check permissions and application data before considering a cutover. Scheduling, off-site storage, retention and key rotation remain operator responsibilities.
