@@ -1,15 +1,16 @@
+import {lazy,Suspense} from 'react'
 import { ChakraProvider } from '@chakra-ui/react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import theme from './theme/theme'
 import Layout from './components/Layout'
 import AuthGuard from './components/AuthGuard'
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
+const Dashboard=lazy(()=>import('./pages/Dashboard'))
 
 function App() {
   return (
     <ChakraProvider theme={theme}>
-      <Router>
+      <Suspense fallback={<p>Loading workspace…</p>}><Router>
         <Routes>
           <Route path="/login" element={<Login />} />
 
@@ -37,7 +38,7 @@ function App() {
 
           
         </Routes>
-      </Router>
+      </Router></Suspense>
     </ChakraProvider>
   )
 }

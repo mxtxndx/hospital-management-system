@@ -1,4 +1,4 @@
-import { Body, ConflictException } from "@nestjs/common";
+import { Body, ConflictException,Header,NotFoundException } from "@nestjs/common";
 import { IsUUID, IsISO8601, Length } from "class-validator";
 class BookingRequest {
  @IsUUID() doctorId!:string
@@ -80,7 +80,7 @@ export class Access extends AuthGuard("jwt") {
 
     if (
       resource === "summary" &&
-      ["portal","book","directory","details","contact","medicines","receipts"].includes(method) &&
+      ["demographics","portal","book","directory","details","contact","medicines","receipts"].includes(method) &&
       user.role === "PATIENT"
     )
       allowed = true;
@@ -213,6 +213,15 @@ export class Summary {
     });
   }
 
+  @Get('demographics')
+  @Header('Content-Type','application/fhir+json')
+  @Header('Cache-Control','no-store')
+  async demographics(@Req() req:any){
+   const person=await this.db.patient.findUnique({where:{accountId:req.user.id},select:{id:true,name:true,gender:true,contact:true}})
+   if(!person) throw new NotFoundException()
+   const gender:Record<string,string>={m:'male',f:'female',male:'male',female:'female',other:'other'}
+   return {resourceType:'Patient',id:person.id,name:[{text:person.name}],telecom:[{value:person.contact}],gender:gender[person.gender.trim().toLowerCase()]||'unknown'}
+  }
   @Get('directory') directory(){
     return this.db.doctor.findMany({select:{id:true,specialization:true,user:{select:{name:true}}}})
   }

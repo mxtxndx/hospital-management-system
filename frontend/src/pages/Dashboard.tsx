@@ -189,6 +189,16 @@ function View() {
           demand.
         </Text>
       )}
+      {page==='dashboard/portal'&&<Button onClick={async()=>{
+       try{
+        const {data}=await api.get('/dashboard/demographics')
+        const download=document.createElement('a')
+        download.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/fhir+json'}))
+        download.download='patient.fhir.json'
+        download.click()
+        setTimeout(()=>URL.revokeObjectURL(download.href),1000)
+       }catch{setError('Cannot download linked patient details')}
+      }}>Download my details (FHIR R4)</Button>}
       {error && (
         <Text role="alert" color="red.600">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>

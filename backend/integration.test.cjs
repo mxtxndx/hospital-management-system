@@ -183,6 +183,12 @@ test("clinical access and revocation", async (t) => {
   await assert.rejects(summary.book({user},{doctorId:doc.id,date:'2000-01-01T12:30:00Z'}))
   const appointment=await summary.book({user},{doctorId:doc.id,date:'2099-01-01T12:30:00Z'})
   assert.equal((await db.appointment.findUniqueOrThrow({where:{id:appointment.id}})).patientId,mine.id)
+  const exported=await summary.demographics({user})
+  assert.equal(exported.resourceType,'Patient')
+  assert.equal(exported.id,mine.id)
+  assert.equal(exported.telecom[0].value,'12345')
+  assert.equal(exported.birthDate,undefined)
+  await assert.rejects(summary.demographics({user:{id:other.id}}))
   const portal=await summary.portal({user})
   assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
   await api("/dashboard/logout", 201, {});
