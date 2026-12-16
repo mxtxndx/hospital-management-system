@@ -1,3 +1,5 @@
+import { Prisma } from "@prisma/client";
+import { Matches, IsNumber } from "class-validator";
 import {
   Controller,
   Get,
@@ -42,6 +44,13 @@ class LeaveRequest {
   @Length(1, 80) category!: string;
   @IsISO8601() starts!: string;
   @IsISO8601() ends!: string;
+}
+class Salary {
+  @IsUUID() userId!: string;
+  @Matches(/^[0-9]{4}-(0[1-9]|1[012])$/) period!: string;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) base!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) allowances!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) deductions!: number;
 }
 @Controller("operations")
 export class OperationsController {
@@ -110,6 +119,45 @@ export class OperationsController {
       },
       { isolationLevel: "Serializable" },
     );
+  }
+
+  @Get("payroll") payroll() {
+    return this.db.payroll.findMany({
+      include: { user: { select: { name: true } } },
+      orderBy: { period: "desc" },
+    });
+  }
+  @Post("payroll") async salary(@Body() input: Salary) {
+    if (
+      !(await this.db.user.findFirst({
+        where: { id: input.userId, role: { not: "PATIENT" } },
+      }))
+    )
+      throw new ConflictException("Select staff");
+    const net = new Prisma.Decimal(input.base)
+      .plus(input.allowances)
+      .minus(input.deductions);
+    if (net.lt(0)) throw new ConflictException("Deductions exceed earnings");
+    try {
+      return await this.db.payroll.create({ data: { ...input, net } });
+    } catch (e: any) {
+      if (e.code === "P2002")
+        throw new ConflictException("Payroll already recorded for this period");
+      throw e;
+    }
+  }
+  @Patch("payroll/:id/status") async reviewSalary(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: Decision,
+  ) {
+    if (!["APPROVED", "REJECTED"].includes(input.status))
+      throw new ConflictException();
+    const result = await this.db.payroll.updateMany({
+      where: { id, status: "SUBMITTED" },
+      data: { status: input.status },
+    });
+    if (!result.count) throw new ConflictException("Already reviewed");
+    return result;
   }
 
   @Post("shifts") shift(@Body() input: Shift) {

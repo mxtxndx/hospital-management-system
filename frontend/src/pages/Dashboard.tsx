@@ -26,6 +26,13 @@ const forms: Record<string, string[]> = {
   "dashboard/links": ["patientId", "userId"],
   "operations/claims": ["billId", "insurer", "reference"],
   "operations/leave": ["userId", "category", "starts", "ends"],
+  "operations/payroll": [
+    "userId",
+    "period",
+    "base",
+    "allowances",
+    "deductions",
+  ],
   "operations/shifts": ["userId", "department", "starts", "ends"],
   "operations/purchases": ["itemId", "supplier", "quantity"],
   "dashboard/portal": ["doctorId", "date"],
@@ -58,6 +65,10 @@ const label = (key: string) =>
     .replace(/[-/]/g, " ");
 const types: Record<string, string> = {
   birthDate: "date",
+  period: "month",
+  base: "number",
+  allowances: "number",
+  deductions: "number",
   starts: "datetime-local",
   ends: "datetime-local",
   expiry: "date",
@@ -244,6 +255,7 @@ function View() {
             "operations/claims",
             "operations/purchases",
             "operations/leave",
+            "operations/payroll",
           ].includes(page)
         ? "status"
         : page === "appointments"
@@ -265,6 +277,7 @@ function View() {
               : label(page.split("/").pop()!)}
       </Heading>
       {[
+        "operations/payroll",
         "dashboard/cashbook",
         "dashboard/operations",
         "dashboard/reports",
@@ -273,6 +286,12 @@ function View() {
       ].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
       )}
+      {page === "operations/payroll" && (
+        <Text>
+          Enter monthly pay and all deductions in the same currency. Approval
+          records a review only. No taxes are calculated or funds transferred.
+        </Text>
+      )}
       {page === "dashboard/cashbook" && (
         <Text>
           Net collections by UTC day, cashier and payment method. Reversals are
@@ -280,6 +299,7 @@ function View() {
         </Text>
       )}
       {[
+        "operations/payroll",
         "dashboard/cashbook",
         "dashboard/operations",
         "dashboard/forecast",
@@ -400,6 +420,7 @@ function View() {
                               : [
                                     "operations/shifts",
                                     "operations/leave",
+                                    "operations/payroll",
                                   ].includes(page)
                                 ? o.role !== "PATIENT"
                                 : f !== "userId" ||
@@ -447,7 +468,13 @@ function View() {
                       name={f}
                       defaultValue={editing?.[f]}
                       type={types[f] || "text"}
-                      step={f === "amount" ? ".01" : undefined}
+                      step={
+                        ["base", "deductions", "allowances", "amount"].includes(
+                          f,
+                        )
+                          ? ".01"
+                          : undefined
+                      }
                     />
                   )}
                 </label>

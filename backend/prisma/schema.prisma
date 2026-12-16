@@ -33,6 +33,7 @@ enum BillStatus {
 }
 
 model User {
+ payroll Payroll[]
  leaves StaffLeave[]
   shifts         Shift[]
   patient        Patient?
@@ -352,4 +353,16 @@ model StaffLeave {
  starts DateTime
  ends DateTime
  status String @default("SUBMITTED")
+}
+model Payroll {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id])
+ period String
+ base Decimal @db.Decimal(16,2)
+ allowances Decimal @db.Decimal(16,2)
+ deductions Decimal @db.Decimal(16,2)
+ net Decimal @db.Decimal(16,2)
+ status String @default("SUBMITTED")
+ @@unique([userId,period])
 }

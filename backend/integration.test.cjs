@@ -402,6 +402,22 @@ test("clinical access and revocation", async (t) => {
     ops.leaveDecision(blocked.id, { status: "APPROVED" }),
     /Reschedule/,
   );
+  const pay = {
+    userId: doc.userId,
+    period: "2031-01",
+    base: 100.25,
+    allowances: 0.15,
+    deductions: 0.3,
+  };
+  const salary = await ops.salary(pay);
+  assert.equal(salary.net.toFixed(2), "100.10");
+  await assert.rejects(ops.salary(pay), /already recorded/);
+  await assert.rejects(
+    ops.salary({ ...pay, period: "2031-02", deductions: 101 }),
+    /exceed/,
+  );
+  await ops.reviewSalary(salary.id, { status: "APPROVED" });
+  await assert.rejects(ops.reviewSalary(salary.id, { status: "REJECTED" }));
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
