@@ -1,3 +1,7 @@
+import { IsBoolean } from "class-validator";
+class SmsChoice {
+  @IsBoolean() enabled!: boolean;
+}
 import { schedule } from "./appointments/appointments.service";
 import {
   Body,
@@ -90,6 +94,7 @@ export class Access extends AuthGuard("jwt") {
     if (
       resource === "summary" &&
       [
+        "setConsent",
         "reports",
         "reminders",
         "demographics",
@@ -347,10 +352,43 @@ export class Summary {
       select: { contact: true },
     });
   }
+  @Post("sms") async setConsent(@Req() req: any, @Body() choice: SmsChoice) {
+    if (req.user.role !== "PATIENT") throw new UnauthorizedException();
+    return this.db.patient.update({
+      where: { accountId: req.user.id },
+      data: {
+        smsOptIn: choice.enabled,
+        consentEvents: {
+          create: { actorId: req.user.id, enabled: choice.enabled },
+        },
+      },
+      select: { smsOptIn: true },
+    });
+  }
+  @Get("previews") async previews() {
+    const now = new Date();
+    const rows = await this.db.appointment.findMany({
+      where: {
+        status: "BOOKED",
+        date: { gte: now, lt: new Date(+now + 86400000) },
+        patient: { smsOptIn: true, accountId: { not: null } },
+      },
+      select: { id: true, date: true, patient: { select: { contact: true } } },
+      orderBy: { date: "asc" },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      destination: "••••" + r.patient.contact.slice(-3),
+      date: r.date,
+      preview:
+        "Reminder: you have an upcoming appointment. Check your portal for details.",
+      delivery: "Preview only",
+    }));
+  }
   @Get("contact") async details(@Req() req: any) {
     return this.db.patient.findMany({
       where: { accountId: req.user.id },
-      select: { contact: true },
+      select: { contact: true, smsOptIn: true },
     });
   }
   @Get("medicines") medicines(@Req() req: any) {

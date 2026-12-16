@@ -476,6 +476,19 @@ test("clinical access and revocation", async (t) => {
   assert.equal(corrected.amendments.length, 1);
   assert.equal(corrected.amendments[0].diagnosis, original.diagnosis);
   assert.equal(corrected.amendments[0].actorId, doc.userId);
+  const patientReq = { user };
+  assert.equal((await summary.details(patientReq))[0].smsOptIn, false);
+  await summary.setConsent(patientReq, { enabled: true });
+  assert.ok((await summary.previews()).some((p) => p.id === booking.id));
+  await summary.setConsent(patientReq, { enabled: false });
+  assert.ok(!(await summary.previews()).some((p) => p.id === booking.id));
+  await summary.setConsent(patientReq, { enabled: true });
+  await summary.contact(patientReq, { contact: "234567" });
+  assert.equal((await summary.details(patientReq))[0].smsOptIn, false);
+  assert.equal(
+    await db.consentEvent.count({ where: { patientId: mine.id } }),
+    3,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

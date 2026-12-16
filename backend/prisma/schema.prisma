@@ -33,6 +33,7 @@ enum BillStatus {
 }
 
 model User {
+ consents ConsentEvent[]
  amendments Amendment[]
  closeouts Closeout[]
  payroll Payroll[]
@@ -58,6 +59,8 @@ model User {
 }
 
 model Patient {
+ smsOptIn Boolean @default(false)
+ consentEvents ConsentEvent[]
   recordNumber     Int       @unique @default(autoincrement())
   birthDate        DateTime? @db.Date
   emergencyContact String?
@@ -414,4 +417,13 @@ model Amendment {
  reason String
  createdAt DateTime @default(now())
  @@unique([recordId,revision])
+}
+model ConsentEvent {
+ id String @id @default(uuid())
+ patientId String
+ patient Patient @relation(fields:[patientId],references:[id])
+ actorId String
+ actor User @relation(fields:[actorId],references:[id])
+ enabled Boolean
+ createdAt DateTime @default(now())
 }

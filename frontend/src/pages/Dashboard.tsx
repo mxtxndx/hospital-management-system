@@ -318,6 +318,38 @@ function View() {
           counted.
         </Text>
       )}
+      {page === "dashboard/previews" && (
+        <Text>
+          Consenting patients with bookings in the next 24 hours. Preview only.
+          No messages are sent.
+        </Text>
+      )}
+      {page === "dashboard/contact" && rows.length === 1 && (
+        <Box>
+          <Text>
+            Optional appointment reminders by SMS. Changing your contact resets
+            this choice. Delivery is currently disabled.
+          </Text>
+          <Button
+            isDisabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await api.post("/dashboard/sms", {
+                  enabled: !rows[0].smsOptIn,
+                });
+                reload((x) => x + 1);
+              } catch {
+                setError("Unable to update reminder choice");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {rows[0].smsOptIn ? "Withdraw SMS consent" : "Allow SMS reminders"}
+          </Button>
+        </Box>
+      )}
       {page === "dashboard/cashbook" && (
         <Text>
           Net collections by UTC day, cashier and payment method. Reversals are
