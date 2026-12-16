@@ -33,3 +33,13 @@ test('queue restrictions and transition ordering',async()=>{
  assert.equal(status,'CLOSED')
  assert.equal(events.length,13)
 })
+
+test('weekday baseline uses aggregate demand only',async()=>{
+ const {Summary}=require('./dist/access')
+ const db={visit:{findMany:async({select,where})=>{
+ assert.deepEqual(select,{createdAt:true})
+ return Array.from({length:8},()=>({createdAt:where.createdAt.gte}))
+ }}}
+ const result=await new Summary(db,{}).forecast()
+ assert.deepEqual(result.map(r=>r.expectedVisits),[2,0,0,0,0,0,0])
+})

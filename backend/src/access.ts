@@ -114,6 +114,20 @@ export class Summary {
      ...patient.bills.map(a=>({type:'Invoice',date:a.createdAt,status:a.status,doctor:null,total:a.totalAmount,paid:a.paidAmount}))
     ]
   }
+  @Get('forecast') async forecast(){
+    const end=new Date()
+    end.setUTCHours(0,0,0,0)
+    const day=86400000
+    const visits=await this.db.visit.findMany({
+      where:{createdAt:{gte:new Date(+end-28*day),lt:end}},
+      select:{createdAt:true}
+    })
+    return Array.from({length:7},(_,index)=>{
+      const date=new Date(+end+index*day)
+      const volume=visits.filter(v=>v.createdAt.getUTCDay()===date.getUTCDay()).length
+      return {dateUTC:date.toISOString().slice(0,10),visitsLastFourMatchingWeekdays:volume,expectedVisits:Math.round(volume/4)}
+    })
+  }
   @Get("audit") logs() {
     return this.audit.getLogs(0, 100);
   }

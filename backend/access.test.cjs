@@ -19,3 +19,9 @@ test('authorization after token verification',async t=>{
  assert.match(logs[1][1],/^DENIED/)
  await assert.rejects(check('assigned',1),/Unauthorized/)
 })
+
+test('portal scopes lookup to authenticated identity',async()=>{
+ const {Summary}=require('./dist/access')
+ const db={patient:{findUnique:async({where})=>{assert.deepEqual(where,{accountId:'self'});return null}}}
+ assert.deepEqual(await new Summary(db,{}).portal({user:{id:'self'}}),[])
+})

@@ -22,6 +22,7 @@ import api from "../services/api";
 const forms: Record<string, string[]> = {
   "billing/receipts":[],
   "dashboard/operations":[],
+  "dashboard/forecast":[],
   "dashboard/links":["patientId","userId"],
   visits:["patientId","doctorId"],
   patients: ["name", "age", "gender", "contact"],
@@ -164,6 +165,7 @@ function View() {
       </Stack>
       <Heading textTransform="capitalize">{label(page)}</Heading>
       {page==="dashboard/operations"&&<Button onClick={()=>window.print()}>Print report</Button>}
+      {page==="dashboard/forecast"&&<Text>Daily visits based on the previous four matching weekdays in UTC. Missing days count as zero. Incomplete history can underestimate demand.</Text>}
       {error && (
         <Text role="alert" color="red.600">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>
