@@ -1,0 +1,1 @@
+ALTER TABLE "Batch" ADD COLUMN "recalledAt" TIMESTAMP(3), ADD COLUMN "recalledBy" TEXT, ADD COLUMN "recallReason" TEXT;

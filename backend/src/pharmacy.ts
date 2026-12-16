@@ -1,6 +1,9 @@
 import {
   Body,
   Controller,
+  Patch,
+  Param,
+  ParseUUIDPipe,
   Get,
   Post,
   Req,
@@ -9,6 +12,9 @@ import {
 } from "@nestjs/common";
 import { IsUUID, Length, IsDateString, IsInt, Min } from "class-validator";
 import { PrismaService } from "./prisma/prisma.service";
+class Recall {
+  @Length(3, 300) reason!: string;
+}
 class Quantity {
   @IsInt() @Min(1) quantity!: number;
 }
@@ -61,9 +67,29 @@ export class PharmacyController {
       });
     });
   }
+  @Patch("batches/:id/recall") async recall(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: Recall,
+  ) {
+    if (!["ADMIN", "PHARMACIST"].includes(req.user.role))
+      throw new ForbiddenException();
+    if (body.reason.trim().length < 3)
+      throw new ConflictException("Enter the recall reason");
+    const result = await this.db.batch.updateMany({
+      where: { id, recalledAt: null },
+      data: {
+        recalledAt: new Date(),
+        recalledBy: req.user.id,
+        recallReason: body.reason.trim(),
+      },
+    });
+    if (!result.count) throw new ConflictException("Check batch recall status");
+    return result;
+  }
   @Get("batches") async batches() {
     const rows = await this.db.batch.findMany({
-      include: { item: true },
+      include: { item: true, _count: { select: { fills: true } } },
       orderBy: { expiry: "asc" },
     });
     return rows.map((r) => ({
@@ -72,8 +98,12 @@ export class PharmacyController {
       name: r.item.name + " · " + r.lot,
       quantity: r.quantity,
       expiry: r.expiry.toISOString().slice(0, 10),
-      state:
-        +r.expiry <= Date.now()
+      priorFills: r._count.fills,
+      recallReason: r.recallReason,
+      recalledAt: r.recalledAt,
+      state: r.recalledAt
+        ? "Recalled"
+        : +r.expiry <= Date.now()
           ? "Expired"
           : +r.expiry < Date.now() + 2592000000
             ? "Expires within 30 days"
@@ -118,6 +148,7 @@ export class PharmacyController {
       const batch = await tx.batch.updateMany({
         where: {
           id: batchId,
+          recalledAt: null,
           itemId: rx.itemId,
           expiry: { gt: new Date() },
           quantity: { gte: quantity },

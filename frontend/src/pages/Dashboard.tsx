@@ -500,7 +500,9 @@ function View() {
                           f === "invoiceId"
                             ? o.status !== "SETTLED"
                             : f === "batchId"
-                              ? o.state !== "Expired" && o.quantity > 0
+                              ? o.state !== "Recalled" &&
+                                o.state !== "Expired" &&
+                                o.quantity > 0
                               : f === "prescriptionId"
                                 ? o.remaining > 0
                                 : [
@@ -775,6 +777,43 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "pharmacy/batches" &&
+                        k === "state" &&
+                        r.state !== "Recalled" &&
+                        (admin || role === "PHARMACIST") && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              const reason = prompt(
+                                "Permanent recall reason for " + r.name,
+                              );
+                              if (
+                                !reason ||
+                                !confirm(
+                                  "Block all future dispensing from " +
+                                    r.name +
+                                    "?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                await api.patch(
+                                  "/pharmacy/batches/" + r.id + "/recall",
+                                  { reason },
+                                );
+                              } catch {
+                                setError("Check reason and recall status.");
+                              } finally {
+                                setBusy(false);
+                                reload((n) => n + 1);
+                              }
+                            }}
+                          >
+                            Recall lot
+                          </Button>
+                        )}
                       {page === "visits/beds" &&
                         admin &&
                         k === "status" &&

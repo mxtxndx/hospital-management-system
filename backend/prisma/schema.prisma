@@ -273,6 +273,9 @@ model VisitEvent {
 }
 
 model Batch {
+ recalledAt DateTime?
+ recalledBy String?
+ recallReason String?
   id         String        @id @default(uuid())
   itemId     String
   item       InventoryItem @relation(fields: [itemId], references: [id])

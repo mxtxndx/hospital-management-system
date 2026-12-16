@@ -658,6 +658,22 @@ test("clinical access and revocation", async (t) => {
     "visits",
   ]);
   await assert.rejects(summary.activity("2026-13"));
+  const recallLot = () =>
+    pharmacy.recall(staff, batch.id, { reason: "Synthetic recall" });
+  await oneWinner(recallLot);
+  assert.equal((await outlook()).usableNow, 0);
+  await assert.rejects(fill(1));
+  const recalled = (await pharmacy.batches()).find(
+    (row) => row.id === batch.id,
+  );
+  assert.equal(recalled.state, "Recalled");
+  assert.equal(recalled.quantity, 3);
+  assert.equal(recalled.priorFills, 1);
+  assert.equal(
+    (await db.prescription.findUniqueOrThrow({ where: { id: order.id } }))
+      .remaining,
+    2,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

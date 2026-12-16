@@ -547,7 +547,7 @@ export class Summary {
       ), lots AS (
         SELECT "itemId",sum(quantity) AS available,
           sum(quantity) FILTER (WHERE expiry <= ${end}) AS expiring
-        FROM "Batch" WHERE expiry > ${now} GROUP BY "itemId"
+        FROM "Batch" WHERE "recalledAt" IS NULL AND expiry > ${now} GROUP BY "itemId"
       )
       SELECT i.name,coalesce(l.available,0)::int AS "usableNow",
         coalesce(l.expiring,0)::int AS "expiringWithinWeek",
