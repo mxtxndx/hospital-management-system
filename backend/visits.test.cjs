@@ -10,6 +10,7 @@ test("queue restrictions and transition ordering", async () => {
       fn({
         bed: { updateMany: async () => ({ count: 1 }) },
         visit: {
+          findUnique: async () => null,
           updateMany: async ({ where, data }) => {
             if (
               where.status !== status ||

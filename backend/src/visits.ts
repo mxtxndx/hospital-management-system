@@ -342,7 +342,17 @@ export class VisitsController {
           })
         ).count
       )
-        throw new ConflictException("Select a registered bed");
+        throw new ConflictException("Select an available, serviceable bed");
+      if (
+        newBed &&
+        (await tx.visit.findUnique({
+          where: { bed: newBed },
+          select: { id: true },
+        }))
+      )
+        throw new ConflictException(
+          "Bed occupied. Refresh and select an available bed.",
+        );
       const changed = await tx.visit.updateMany({
         where: {
           id,

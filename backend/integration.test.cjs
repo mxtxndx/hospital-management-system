@@ -211,6 +211,31 @@ test("clinical access and revocation", async (t) => {
       await action("ADMIT", 409);
       await change(true);
       await action("ADMIT");
+      await action("TRANSFER", 409);
+      const second = await db.visit.create({
+        data: {
+          patientId: (await patient()).id,
+          doctorId: doc.id,
+          status: "CONSULTED",
+        },
+      });
+      await assert.rejects(
+        service.event({ user: { role: "DOCTOR", id: doc.userId } }, second.id, {
+          kind: "ADMIT",
+          bed: testBed.code,
+          note: "Test",
+        }),
+        /Bed occupied/,
+      );
+      assert.equal(
+        (await db.visit.findUniqueOrThrow({ where: { id: second.id } })).status,
+        "CONSULTED",
+      );
+      assert.equal(
+        await db.visitEvent.count({ where: { visitId: second.id } }),
+        0,
+      );
+      await db.visit.delete({ where: { id: second.id } });
       assert.equal((await wardCounts()).occupancyPercent, 100);
       await assert.rejects(change(false), /occupied/);
       assert.equal(
