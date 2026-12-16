@@ -723,6 +723,23 @@ test("clinical access and revocation", async (t) => {
   await assert.rejects(
     summary.bundle({ user: { role: "DOCTOR", id: user.id } }),
   );
+  const incoming = await ops.order({
+    supplier: "Test",
+    itemId: item.id,
+    quantity: 7,
+  });
+  await ops.advance(incoming.id, { status: "ORDERED" });
+  const receiveLot = (lot) =>
+    ops.receiveOrder(staff, incoming.id, { lot, expiry: "2099-10-01" });
+  await assert.rejects(receiveLot("T"), /Duplicate lot/);
+  assert.equal((await inventory.findOne(item.id)).stock, 3);
+  await oneWinner(() => receiveLot("T2"));
+  assert.equal((await inventory.findOne(item.id)).stock, 10);
+  assert.equal(
+    (await db.batch.findUniqueOrThrow({ where: { purchaseId: incoming.id } }))
+      .quantity,
+    7,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

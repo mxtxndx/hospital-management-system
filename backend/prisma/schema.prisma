@@ -273,6 +273,8 @@ model VisitEvent {
 }
 
 model Batch {
+  purchaseId   String?       @unique
+  purchase     Purchase?     @relation(fields: [purchaseId], references: [id])
   recalledAt   DateTime?
   recalledBy   String?
   recallReason String?
@@ -333,6 +335,7 @@ model Shift {
 }
 
 model Purchase {
+  batch     Batch?
   invoice   SupplierInvoice?
   id        String           @id @default(uuid())
   supplier  String

@@ -1092,7 +1092,15 @@ function View() {
                             e.preventDefault();
                             save(
                               e.currentTarget,
-                              "/" + page + "/" + r.id + "/" + action,
+                              "/" +
+                                page +
+                                "/" +
+                                r.id +
+                                "/" +
+                                (page === "operations/purchases" &&
+                                r.status === "ORDERED"
+                                  ? "receive"
+                                  : action),
                               true,
                             );
                           }}
@@ -1124,6 +1132,22 @@ function View() {
                               required
                               placeholder="Reason for reversal"
                             />
+                          ) : page === "operations/purchases" &&
+                            r.status === "ORDERED" ? (
+                            <>
+                              <Input
+                                name="lot"
+                                required
+                                placeholder="Full order lot"
+                                maxLength={80}
+                              />
+                              <Input
+                                name="expiry"
+                                type="date"
+                                required
+                                aria-label="Lot expiry"
+                              />
+                            </>
                           ) : action === "status" ? (
                             <Select name="status" defaultValue={r.status}>
                               {(next[r.status] || []).map((s) => (
@@ -1146,7 +1170,12 @@ function View() {
                             />
                           )}
                           <Button type="submit" isDisabled={busy}>
-                            {action === "reverse" ? "Reverse payment" : "Save"}
+                            {page === "operations/purchases" &&
+                            r.status === "ORDERED"
+                              ? "Receive into stock"
+                              : action === "reverse"
+                                ? "Reverse payment"
+                                : "Save"}
                           </Button>
                         </form>
                       </Td>

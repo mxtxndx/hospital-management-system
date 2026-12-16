@@ -19,6 +19,10 @@ class Shift {
   @IsISO8601() starts!: string;
   @IsISO8601() ends!: string;
 }
+class ReceiveOrder {
+  @Length(1, 80) lot!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsISO8601({ strict: true }) expiry!: string;
+}
 class Purchase {
   @IsUUID() itemId!: string;
   @Length(1, 150) supplier!: string;
@@ -404,6 +408,48 @@ export class OperationsController {
     });
     if (!result.count) throw new ConflictException();
     return result;
+  }
+  @Patch("purchases/:id/receive")
+  async receiveOrder(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: ReceiveOrder,
+  ) {
+    const lot = input.lot.trim(),
+      expiry = new Date(input.expiry);
+    if (!lot || !(expiry > new Date()))
+      throw new ConflictException("Check lot and expiry");
+    try {
+      return await this.db.$transaction(async (tx) => {
+        const changed = await tx.purchase.updateMany({
+          where: { id, status: "ORDERED" },
+          data: { status: "RECEIVED" },
+        });
+        if (!changed.count)
+          throw new ConflictException("Refresh purchase status");
+        const { quantity, itemId } = await tx.purchase.findUniqueOrThrow({
+          where: { id },
+        });
+        await tx.inventoryItem.update({
+          where: { id: itemId },
+          data: { stock: { increment: quantity } },
+        });
+        return tx.batch.create({
+          data: {
+            purchaseId: id,
+            quantity,
+            itemId,
+            lot,
+            expiry,
+            receivedBy: req.user.id,
+          },
+        });
+      });
+    } catch (e: any) {
+      if (e.code === "P2002")
+        throw new ConflictException("Duplicate lot or receipt");
+      throw e;
+    }
   }
   @Patch("purchases/:id/status") async advance(
     @Param("id", ParseUUIDPipe) id: string,

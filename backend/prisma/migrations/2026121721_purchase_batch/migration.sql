@@ -1,0 +1,1 @@
+ALTER TABLE "Batch" ADD COLUMN "purchaseId" TEXT REFERENCES "Purchase"(id); CREATE UNIQUE INDEX "Batch_purchaseId_key" ON "Batch"("purchaseId");
