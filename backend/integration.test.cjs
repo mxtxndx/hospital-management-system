@@ -564,6 +564,13 @@ test("clinical access and revocation", async (t) => {
   assert.equal(instructions.summary, "Synthetic discharge instructions");
   assert.equal(instructions.note, undefined);
   assert.equal((await summary.reports({ user: { id: other.id } })).length, 0);
+  const cancelOwn = (id, date) =>
+    summary.cancelBooking({ user: { id, role: "PATIENT" } }, booking.id, {
+      date: date.toISOString(),
+    });
+  await assert.rejects(cancelOwn(other.id, booking.date));
+  await assert.rejects(cancelOwn(user.id, booking.date));
+  await oneWinner(() => cancelOwn(user.id, new Date(+slot + 3600000)));
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

@@ -84,6 +84,9 @@ test("live patient export and booking, then administrator registration, booking 
         where: { patientId: patient.id, doctorId: doctor.id },
       }),
     ).toBe(1);
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Cancel appointment" }).click();
+    await expect(page.getByRole("cell", { name: "CANCELLED" })).toBeVisible();
     const download = page.waitForEvent("download");
     await page.getByText("Download my details").click();
     const file = await download;

@@ -747,6 +747,7 @@ function View() {
                 ))}
                 {page === "medical-records" && <Th>Corrections</Th>}
                 {page === "users" && <Th>Sessions</Th>}
+                {page === "dashboard/portal" && <Th>Booking</Th>}
                 {action && <Th>Update</Th>}
               </Tr>
             </Thead>
@@ -766,6 +767,46 @@ function View() {
                         : r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
                     </Td>
                   ))}
+                  {page === "dashboard/portal" && (
+                    <Td>
+                      {r.type === "Appointment" &&
+                        r.status === "BOOKED" &&
+                        Date.parse(r.date) > Date.now() && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              if (
+                                !confirm(
+                                  "Cancel appointment with " +
+                                    r.doctor +
+                                    " on " +
+                                    new Date(r.date).toLocaleString() +
+                                    "?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                await api.post(
+                                  "/dashboard/portal/" + r.id + "/cancel",
+                                  { date: r.date },
+                                );
+                                reload((n) => n + 1);
+                              } catch {
+                                setError(
+                                  "Cancellation unconfirmed. Refresh and check your bookings.",
+                                );
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                          >
+                            Cancel appointment
+                          </Button>
+                        )}
+                    </Td>
+                  )}
                   {page === "medical-records" && (
                     <Td>
                       <details>

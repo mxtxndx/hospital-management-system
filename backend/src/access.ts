@@ -10,6 +10,9 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { IsUUID, IsISO8601, Length } from "class-validator";
+class Cancellation {
+  @IsISO8601({ strict: true }) date!: string;
+}
 class BookingRequest {
   @IsUUID() doctorId!: string;
   @IsISO8601({ strict: true }) date!: string;
@@ -100,6 +103,7 @@ export class Access extends AuthGuard("jwt") {
         "demographics",
         "portal",
         "book",
+        "cancelBooking",
         "directory",
         "details",
         "contact",
@@ -336,6 +340,28 @@ export class Summary {
       },
     });
   }
+  @Post("portal/:id/cancel")
+  async cancelBooking(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: Cancellation,
+  ) {
+    if (req.user.role !== "PATIENT") throw new UnauthorizedException();
+    const result = await this.db.appointment.updateMany({
+      where: {
+        id,
+        patient: { accountId: req.user.id },
+        status: "BOOKED",
+        date: { equals: new Date(input.date), gt: new Date() },
+      },
+      data: { status: "CANCELLED" },
+    });
+    if (!result.count)
+      throw new ConflictException(
+        "Appointment changed or unavailable. Refresh and check your bookings.",
+      );
+    return { status: "CANCELLED" };
+  }
   @Post("portal") async book(@Req() req: any, @Body() data: BookingRequest) {
     const patient = await this.db.patient.findUniqueOrThrow({
       where: { accountId: req.user.id },
@@ -420,6 +446,7 @@ export class Summary {
       select: {
         appointments: {
           select: {
+            id: true,
             date: true,
             status: true,
             doctor: { select: { user: { select: { name: true } } } },
@@ -438,6 +465,7 @@ export class Summary {
     if (!patient) return [];
     return [
       ...patient.appointments.map((a) => ({
+        id: a.id,
         type: "Appointment",
         date: a.date,
         status: a.status,

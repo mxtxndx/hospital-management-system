@@ -43,7 +43,15 @@ In frontend run npx playwright test. The default configuration uses Microsoft Ed
 
 Use a separate database, database login, JWT_SECRET, origin and application deployment for each branch. Set HMS_BRANCH before the first startup, including upgrades. Use 1 to 48 lowercase letters, digits or hyphens starting with a letter. Production requires this setting. Development defaults to local. The first startup records the code in the database. A different code will prevent startup, including after restoring an archive. Existing users must sign in again because tokens now require a branch issuer. This arrangement provides no consolidated reporting.
 
+## Imaging and discharge
+
+Radiology staff may record the numeric Study Instance UID with the report. Set VITE_IMAGING_VIEWER_URL at frontend build time to a trusted HTTPS viewer that accepts StudyInstanceUIDs as a query parameter. Omit it to disable links. Opening the link shares the UID with that viewer. Configure authentication separately and never embed credentials. There is no image upload, archive lookup or verification of study ownership.
+
+The assigned doctor can release separate discharge instructions to the linked patient from a discharge event. Internal notes are excluded. Review the text before submitting because release is final.
+
 ## Workflow limits
+
+- Patients can cancel their own future bookings after confirmation. A change of appointment time invalidates a pending cancellation.
 
 - Calendar drafts stay in the open form during connection loss. On reconnection the schedule reloads. Check the schedule before resubmitting, especially after an interrupted save. Leaving the page discards the draft. There is no persistent offline queue.
 - Clinical corrections preserve previous versions, reasons and editors. Cash closeouts track expected and counted funds by cashier.
