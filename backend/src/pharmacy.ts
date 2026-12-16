@@ -166,6 +166,69 @@ export class PharmacyController {
       return tx.dispensing.create({ data: { ...data, actorId: req.user.id } });
     });
   }
+  @Get("recalls") async trace(@Req() req: any) {
+    if (!["ADMIN", "PHARMACIST"].includes(req.user.role))
+      throw new ForbiddenException();
+    const rows = await this.db.dispensing.findMany({
+      where: { batch: { recalledAt: { not: null } } },
+      select: {
+        id: true,
+        quantity: true,
+        createdAt: true,
+        recallReview: true,
+        recallReviewedAt: true,
+        batch: {
+          select: {
+            lot: true,
+            item: { select: { name: true } },
+            recalledAt: true,
+            recallReason: true,
+          },
+        },
+        prescription: { select: { visit: { select: { ticket: true } } } },
+      },
+      orderBy: [
+        { recallReviewedAt: { sort: "asc", nulls: "first" } },
+        { createdAt: "desc" },
+      ],
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      ticket: r.prescription.visit.ticket,
+      medicine: r.batch.item.name,
+      lot: r.batch.lot,
+      quantity: r.quantity,
+      date: r.createdAt,
+      recallReason: r.batch.recallReason,
+      recalledAt: r.batch.recalledAt,
+      review: r.recallReview,
+      reviewedAt: r.recallReviewedAt,
+    }));
+  }
+  @Patch("recalls/:id") async reviewRecall(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: Recall,
+  ) {
+    if (!["ADMIN", "PHARMACIST"].includes(req.user.role))
+      throw new ForbiddenException();
+    if (input.reason.trim().length < 3)
+      throw new ConflictException("Record the review outcome");
+    const result = await this.db.dispensing.updateMany({
+      where: {
+        id,
+        recallReviewedAt: null,
+        batch: { recalledAt: { not: null } },
+      },
+      data: {
+        recallReviewedBy: req.user.id,
+        recallReviewedAt: new Date(),
+        recallReview: input.reason.trim(),
+      },
+    });
+    if (!result.count) throw new ConflictException("Check recall status");
+    return result;
+  }
   @Get("dispensing") async history(@Req() req: any) {
     if (req.user.role === "DOCTOR") throw new ForbiddenException();
     return (

@@ -54,6 +54,7 @@ const forms: Record<string, string[]> = {
   doctors: ["userId", "specialization"],
   appointments: ["patientId", "doctorId", "date"],
   "medical-records": ["patientId", "doctorId", "diagnosis", "prescription"],
+  "pharmacy/recalls": [],
   "pharmacy/batches": ["itemId", "lot", "expiry", "quantity"],
   "pharmacy/prescriptions": ["visitId", "itemId", "quantity", "directions"],
   "pharmacy/dispensing": ["prescriptionId", "batchId", "quantity"],
@@ -777,6 +778,45 @@ function View() {
                   )}
                   {cols.map((k) => (
                     <Td key={k}>
+                      {page === "pharmacy/recalls" &&
+                        k === "review" &&
+                        !r.review && (
+                          <Button
+                            isDisabled={busy}
+                            onClick={async () => {
+                              const reason = prompt(
+                                "Record the review outcome for ticket " +
+                                  r.ticket +
+                                  ". Omit personal identifiers.",
+                              );
+                              if (
+                                !reason ||
+                                !confirm(
+                                  "Finalize review for " +
+                                    r.medicine +
+                                    " lot " +
+                                    r.lot +
+                                    "?",
+                                )
+                              )
+                                return;
+                              setBusy(true);
+                              setError("");
+                              try {
+                                await api.patch("/pharmacy/recalls/" + r.id, {
+                                  reason,
+                                });
+                              } catch {
+                                setError("Check review status and outcome.");
+                              } finally {
+                                setBusy(false);
+                                reload((n) => n + 1);
+                              }
+                            }}
+                          >
+                            Record review
+                          </Button>
+                        )}
                       {page === "pharmacy/batches" &&
                         k === "state" &&
                         r.state !== "Recalled" &&

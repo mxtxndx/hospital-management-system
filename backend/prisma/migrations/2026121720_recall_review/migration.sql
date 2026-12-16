@@ -1,0 +1,1 @@
+ALTER TABLE "Dispensing" ADD COLUMN "recallReviewedBy" TEXT, ADD COLUMN "recallReviewedAt" TIMESTAMP(3), ADD COLUMN "recallReview" TEXT;

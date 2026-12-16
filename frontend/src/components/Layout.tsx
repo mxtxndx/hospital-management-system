@@ -43,6 +43,7 @@ const sections = [
       "pharmacy/batches",
       "pharmacy/prescriptions",
       "pharmacy/dispensing",
+      "pharmacy/recalls",
       "operations/claims",
       "operations/leave",
       "operations/payroll",
@@ -74,6 +75,7 @@ const titles: Record<string, string> = {
   "pharmacy/batches": "Stock batches",
   "pharmacy/prescriptions": "Prescriptions",
   "pharmacy/dispensing": "Dispensing",
+  "pharmacy/recalls": "Recall follow-up",
   "operations/claims": "Insurance claims",
   "operations/leave": "Staff leave",
   "operations/payroll": "Payroll",
@@ -119,6 +121,7 @@ const roles: Record<string, string[]> = {
     "pharmacy/batches",
     "pharmacy/prescriptions",
     "pharmacy/dispensing",
+    "pharmacy/recalls",
   ],
   PATIENT: [
     "dashboard/portal",

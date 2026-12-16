@@ -674,6 +674,18 @@ test("clinical access and revocation", async (t) => {
       .remaining,
     2,
   );
+  const trace = async () =>
+    (await pharmacy.trace(staff)).find((r) => r.ticket === episode.ticket);
+  const affected = await trace();
+  assert.equal(affected.lot, "T");
+  assert.equal(affected.review, null);
+  await assert.rejects(pharmacy.trace({ user: { role: "DOCTOR" } }));
+  await oneWinner(() =>
+    pharmacy.reviewRecall(staff, affected.id, {
+      reason: "Synthetic follow up",
+    }),
+  );
+  assert.equal((await trace()).review, "Synthetic follow up");
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
