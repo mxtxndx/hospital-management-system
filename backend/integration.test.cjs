@@ -831,6 +831,23 @@ test("clinical access and revocation", async (t) => {
   await api("/patients", 401);
   token = (await api("/auth/login", 201, { email, password: replacement }))
     .access_token;
+  const failures = await summary.logs({
+    actor: doc.userId,
+    target: booking.id,
+    outcome: "FAILED",
+  });
+  assert.equal(failures.length, 2);
+  assert.equal(failures[0].actorId, doc.userId);
+  assert.equal(
+    (
+      await summary.logs({
+        target: booking.id,
+        outcome: "FAILED",
+        cursor: failures[0].id,
+      })
+    )[0].id,
+    failures[1].id,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

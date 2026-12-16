@@ -1,3 +1,5 @@
+import { Query } from "@nestjs/common";
+import { IsOptional, IsIn } from "class-validator";
 import { dispatch, gateway, message } from "./reminder";
 import { IsBoolean } from "class-validator";
 class SmsChoice {
@@ -11,6 +13,14 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { IsUUID, IsISO8601, Length } from "class-validator";
+class AuditFilter {
+  @IsOptional()
+  @IsIn(["REQUEST", "SUCCESS", "FAILED", "DENIED"])
+  outcome?: string;
+  @IsOptional() @Length(1, 150) target?: string;
+  @IsOptional() @IsUUID() actor?: string;
+  @IsOptional() @IsUUID() cursor?: string;
+}
 class Cancellation {
   @IsISO8601({ strict: true }) date!: string;
 }
@@ -633,8 +643,8 @@ export class Summary {
       };
     });
   }
-  @Get("audit") logs() {
-    return this.audit.getLogs(0, 100);
+  @Get("audit") logs(@Query() filter: AuditFilter) {
+    return this.audit.getLogs(filter);
   }
   @Get() async summary(@Req() req: any) {
     const role = req.user.role,

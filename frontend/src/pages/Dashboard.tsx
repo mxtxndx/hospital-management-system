@@ -103,6 +103,8 @@ function View() {
   const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
+  const [auditFilter, applyAudit] = useState({});
+  const [cursorHistory, setHistory] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
   const [patientSearch, setPatientSearch] = useState("");
   const [editing, setEditing] = useState<any>(null);
@@ -131,7 +133,14 @@ function View() {
     Promise.all([
       api.get("/" + page, {
         params:
-          page === "patients" ? { skip: offset, take: 25, search } : undefined,
+          page === "dashboard/audit"
+            ? {
+                ...auditFilter,
+                cursor: cursorHistory[cursorHistory.length - 1],
+              }
+            : page === "patients"
+              ? { skip: offset, take: 25, search }
+              : undefined,
       }),
       ...requests.map((f) =>
         api.get(
@@ -173,7 +182,15 @@ function View() {
     return () => {
       live = false;
     };
-  }, [page, revision, offset, search, patientSearch]);
+  }, [
+    page,
+    revision,
+    offset,
+    search,
+    patientSearch,
+    auditFilter,
+    cursorHistory,
+  ]);
   async function save(form: HTMLFormElement, url: string, patch = false) {
     if (
       url.endsWith("/reverse") &&
@@ -308,6 +325,58 @@ function View() {
         "dashboard/medicines",
       ].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
+      )}
+      {page === "dashboard/audit" && (
+        <>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setHistory([]);
+              applyAudit(
+                Object.fromEntries(
+                  Array.from(new FormData(e.currentTarget)).filter(
+                    ([, value]) => value,
+                  ),
+                ),
+              );
+            }}
+          >
+            <label>
+              Outcome
+              <Select name="outcome">
+                <option value="">All outcomes</option>
+                {["SUCCESS", "DENIED", "REQUEST", "FAILED"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </Select>
+            </label>
+            <Input
+              name="actor"
+              placeholder="Exact actor UUID"
+              aria-label="Actor UUID"
+            />
+            <Input
+              name="target"
+              placeholder="Exact target ID"
+              aria-label="Target ID"
+            />
+            <Button type="submit">Search audit log</Button>
+          </form>
+          <Box>
+            <Button
+              isDisabled={!cursorHistory.length}
+              onClick={() => setHistory(cursorHistory.slice(0, -1))}
+            >
+              Newer
+            </Button>
+            <Button
+              isDisabled={rows.length !== 100}
+              onClick={() => setHistory([...cursorHistory, rows[99].id])}
+            >
+              Older
+            </Button>
+          </Box>
+        </>
       )}
       {page === "operations/payroll" && (
         <Text>

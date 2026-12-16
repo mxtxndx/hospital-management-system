@@ -252,6 +252,14 @@ test("live patient export and booking, then administrator registration, booking 
     );
     expect(csv).toContain("insurerNet");
     expect(csv).toContain("invoiceOutstanding");
+    await page.getByRole("link", { name: "Audit log", exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Outcome", exact: true })
+      .selectOption("SUCCESS");
+    await page.getByText("Search audit log").click();
+    await expect(
+      page.getByRole("cell", { name: /^SUCCESS / }).first(),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Change password" }).click();
     const updated = randomUUID();
     for (const [name, value] of [

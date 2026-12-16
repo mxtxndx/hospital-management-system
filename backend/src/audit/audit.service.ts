@@ -11,11 +11,13 @@ export class AuditService {
     });
   }
 
-  async getLogs(skip = 0, take = 10) {
-    return this.prisma.auditLog.findMany({
-      skip,
-      take,
-      orderBy: { createdAt: 'desc' },
-    });
-  }
+  async getLogs(filter:{outcome?:string;target?:string;cursor?:string;actor?:string}={}){
+ const rows=await this.prisma.auditLog.findMany({
+ where:{action:filter.outcome?{startsWith:filter.outcome+" "}:undefined,targetId:filter.target,userId:filter.actor},
+ ...(filter.cursor?{cursor:{id:filter.cursor},skip:1}:{}),
+ take:100,orderBy:[{createdAt:"desc"},{id:"desc"}],
+ select:{id:true,userId:true,user:{select:{name:true}},action:true,targetId:true,createdAt:true}
+ });
+ return rows.map(({user,userId,...r})=>({...r,actor:user.name,actorId:userId}))
+ }
 }
