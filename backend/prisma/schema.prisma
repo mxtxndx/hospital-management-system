@@ -144,6 +144,7 @@ model MedicalRecord {
 }
 
 model Attachment {
+ payload Bytes?
   id           String   @id @default(uuid())
   recordId     String
   filename     String

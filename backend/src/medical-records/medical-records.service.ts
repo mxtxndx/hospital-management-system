@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { ConflictException } from "@nestjs/common";
 import { UpdateMedicalRecords } from "../inputs";
 import { Injectable, NotFoundException } from "@nestjs/common";
@@ -32,7 +33,15 @@ export class MedicalRecordsService {
         doctor: {
           include: { user: { select: { id: true, name: true } } },
         },
-        attachments: true,
+        attachments: {
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            uploadedAt: true,
+            checksum: true,
+          },
+        },
         amendments: {
           orderBy: { revision: "desc" },
           include: { actor: { select: { name: true } } },
@@ -48,7 +57,15 @@ export class MedicalRecordsService {
         doctor: {
           include: { user: { select: { id: true, name: true } } },
         },
-        attachments: true,
+        attachments: {
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            uploadedAt: true,
+            checksum: true,
+          },
+        },
         amendments: {
           orderBy: { revision: "desc" },
           include: { actor: { select: { name: true } } },
@@ -66,7 +83,15 @@ export class MedicalRecordsService {
         doctor: {
           include: { user: { select: { id: true, name: true } } },
         },
-        attachments: true,
+        attachments: {
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            uploadedAt: true,
+            checksum: true,
+          },
+        },
         amendments: {
           orderBy: { revision: "desc" },
           include: { actor: { select: { name: true } } },
@@ -119,6 +144,57 @@ export class MedicalRecordsService {
         },
       });
     });
+  }
+  async attach(
+    recordId: string,
+    actor: string,
+    file?: { buffer: Buffer; originalname: string },
+  ) {
+    if (!file?.buffer.length || file.buffer.length > 5 * 1024 * 1024)
+      throw new ConflictException("Choose a file up to 5 MiB");
+    const bytes = file.buffer;
+    const type =
+      bytes.subarray(0, 5).toString("hex") === "255044462d"
+        ? "pdf"
+        : bytes.subarray(0, 8).toString("hex") === "89504e470d0a1a0a"
+          ? "png"
+          : bytes.subarray(0, 3).toString("hex") === "ffd8ff"
+            ? "jpg"
+            : null;
+    if (!type) throw new ConflictException("Select a PDF, JPEG or PNG");
+    const checksum = createHash("sha256").update(bytes).digest("hex");
+    return this.prisma.attachment.create({
+      data: {
+        recordId,
+        uploadedBy: actor,
+        originalName: file.originalname
+          .replace(/[^A-Za-z0-9._ -]/g, "_")
+          .slice(0, 150),
+        filename: randomUUID() + "." + type,
+        mimeType:
+          type === "pdf"
+            ? "application/pdf"
+            : type === "png"
+              ? "image/png"
+              : "image/jpeg",
+        size: BigInt(bytes.length),
+        checksum,
+        payload: bytes,
+      },
+      select: { id: true, checksum: true },
+    });
+  }
+  async download(recordId: string, id: string) {
+    const file = await this.prisma.attachment.findFirst({
+      where: { recordId, id },
+      select: { payload: true, checksum: true, mimeType: true },
+    });
+    if (!file?.payload) throw new NotFoundException();
+    if (
+      createHash("sha256").update(file.payload).digest("hex") !== file.checksum
+    )
+      throw new ConflictException("File integrity check failed");
+    return file;
   }
   async remove(id: string) {
     return this.prisma.medicalRecord.delete({

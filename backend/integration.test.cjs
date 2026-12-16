@@ -891,6 +891,43 @@ test("clinical access and revocation", async (t) => {
   );
   assert.equal(emptyWard.available, 1);
   assert.equal(emptyWard.occupancyPercent, 0);
+  const fileBody = new FormData();
+  const imageBytes = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  fileBody.append("file", new Blob([imageBytes]), "example.png");
+  const filesUrl = base + "/medical-records/" + original.id + "/files";
+  const headers = { Authorization: "Bearer " + token };
+  const added = await fetch(filesUrl, {
+    headers,
+    method: "POST",
+    body: fileBody,
+  });
+  assert.equal(added.status, 201);
+  const attachment = await added.json();
+  const retrieved = await fetch(filesUrl + "/" + attachment.id, { headers });
+  assert.equal(retrieved.status, 200);
+  assert.deepEqual(Buffer.from(await retrieved.arrayBuffer()), imageBytes);
+  await assert.rejects(records.download(randomUUID(), attachment.id));
+  await assert.rejects(
+    records.attach(original.id, doc.userId, {
+      originalname: "bad.jpg",
+      buffer: Buffer.from("invalid"),
+    }),
+  );
+  await db.attachment.update({
+    where: { id: attachment.id },
+    data: { payload: Buffer.from("corrupt") },
+  });
+  await assert.rejects(
+    records.download(original.id, attachment.id),
+    /integrity/,
+  );
+  await db.attachment.update({
+    where: { id: attachment.id },
+    data: { payload: imageBytes },
+  });
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

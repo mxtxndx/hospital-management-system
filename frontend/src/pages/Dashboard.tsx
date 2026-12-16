@@ -1219,6 +1219,83 @@ function View() {
                   {page === "medical-records" && (
                     <Td>
                       <details>
+                        <summary>Attachments ({r.attachments.length})</summary>
+                        {r.attachments.map((file: any) => (
+                          <div key={file.id}>
+                            <Button
+                              onClick={async () => {
+                                try {
+                                  const { data } = await api.get(
+                                    "/medical-records/" +
+                                      r.id +
+                                      "/files/" +
+                                      file.id,
+                                    { responseType: "blob" },
+                                  );
+                                  const a = document.createElement("a");
+                                  a.href = URL.createObjectURL(data);
+                                  a.download =
+                                    "record-" +
+                                    file.id +
+                                    (file.mimeType === "application/pdf"
+                                      ? ".pdf"
+                                      : file.mimeType === "image/png"
+                                        ? ".png"
+                                        : ".jpg");
+                                  a.click();
+                                  setTimeout(
+                                    () => URL.revokeObjectURL(a.href),
+                                    1000,
+                                  );
+                                } catch {
+                                  setError(
+                                    "Attachment unavailable or damaged.",
+                                  );
+                                }
+                              }}
+                            >
+                              {file.originalName}
+                            </Button>
+                          </div>
+                        ))}
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const data = new FormData(e.currentTarget);
+                            if (
+                              !confirm(
+                                "Attach this file to the selected record permanently?",
+                              )
+                            )
+                              return;
+                            setBusy(true);
+                            try {
+                              await api.post(
+                                "/medical-records/" + r.id + "/files",
+                                data,
+                              );
+                              reload((n) => n + 1);
+                            } catch {
+                              setError(
+                                "Choose a PDF, JPEG or PNG up to 5 MiB.",
+                              );
+                            } finally {
+                              setBusy(false);
+                            }
+                          }}
+                        >
+                          <input
+                            name="file"
+                            type="file"
+                            required
+                            accept="application/pdf,image/jpeg,image/png"
+                          />
+                          <Button type="submit" isDisabled={busy}>
+                            Attach file
+                          </Button>
+                        </form>
+                      </details>
+                      <details>
                         <summary>
                           Amend or view history ({r.amendments.length})
                         </summary>

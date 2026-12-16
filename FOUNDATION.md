@@ -43,6 +43,10 @@ In frontend run npx playwright test. The default configuration uses Microsoft Ed
 
 Use a separate database, database login, JWT_SECRET, origin and application deployment for each branch. Set HMS_BRANCH before the first startup, including upgrades. Use 1 to 48 lowercase letters, digits or hyphens starting with a letter. Production requires this setting. Development defaults to local. The first startup records the code in the database. A different code will prevent startup, including after restoring an archive. Existing users must sign in again because tokens now require a branch issuer. Administrators can download monthly aggregate counts under Reports and combine up to 100 trusted files locally. Each file must represent one distinct branch and the same UTC month. Counts reflect visits created, admissions and discharges during the period, not unique patients. Imports are unsigned. Verify provenance separately. There is no live connection between branch databases.
 
+## Medical record files
+
+Administrators and the record's doctor may attach trusted PDF, JPEG and PNG files up to 5 MiB. New files are in PostgreSQL and included in database backups. The server checks signature bytes and verifies SHA-256 before download. This does not scan for malware or validate medical content. Use synthetic trusted files until scanning and retention controls are in place. Existing external attachments require separate migration.
+
 ## Imaging and discharge
 
 Radiology staff may record the numeric Study Instance UID with the report. Set VITE_IMAGING_VIEWER_URL at frontend build time to a trusted HTTPS viewer that accepts StudyInstanceUIDs as a query parameter. Omit it to disable links. Opening the link shares the UID with that viewer. Configure authentication separately and never embed credentials. There is no image upload, archive lookup or verification of study ownership.
