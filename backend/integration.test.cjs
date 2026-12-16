@@ -110,6 +110,30 @@ test("clinical access and revocation", async (t) => {
   const closed = await db.visit.findUnique({ where: { id: visit.id } });
   assert.equal(closed.status, "CLOSED");
   assert.equal(closed.bed, null);
+  const {BillingService}=require('./dist/billing/billing.service')
+  const {InventoryService}=require('./dist/inventory/inventory.service')
+  const billing=app.get(BillingService)
+  const inventory=app.get(InventoryService)
+  const bill=await billing.create({patientId:mine.id,items:[{description:'Synthetic',amount:10}]})
+  const item=await inventory.create({name:randomUUID(),stock:1})
+  async function oneWinner(run){
+    const results=await Promise.allSettled([run(),run()])
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1)
+  }
+  await oneWinner(()=>billing.recordPayment(bill.id,10,doc.userId))
+  assert.equal(await db.payment.count({where:{billId:bill.id}}),1)
+  await oneWinner(()=>inventory.updateStock(item.id,-1))
+  assert.equal((await inventory.findOne(item.id)).stock,0)
+  const slot=new Date(Date.now()+600000)
+  await oneWinner(()=>db.appointment.create({data:{doctorId:doc.id,patientId:mine.id,date:slot}}))
+  const {Summary}=require('./dist/access')
+  const summary=app.get(Summary)
+  assert.ok((await summary.operations()).some(row=>row.category==='Visits'))
+  assert.equal((await summary.forecast()).length,7)
+  const user=await db.user.create({data:{name:'Patient',email:randomUUID()+'@example.org',role:'PATIENT',passwordHash:await bcrypt.hash(password,4)}})
+  await summary.link({patientId:mine.id,userId:user.id})
+  const portal=await summary.portal({user})
+  assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

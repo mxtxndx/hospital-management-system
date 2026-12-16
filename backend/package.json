@@ -6,6 +6,8 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "test:foundation": "tsc && node --test access.test.cjs billing.test.cjs validation.test.cjs visits.test.cjs",
+    "test:postgres": "tsc && node --test integration.test.cjs",
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main",
