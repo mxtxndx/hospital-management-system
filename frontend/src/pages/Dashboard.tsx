@@ -271,6 +271,30 @@ function View() {
     }
   }
   const rows = Array.isArray(data) ? data : [];
+  const [visitStage, stage] = useState("OPEN");
+  const [term, findVisit] = useState("");
+  const visits =
+    page === "visits"
+      ? rows.filter((v) => {
+          const matches =
+            visitStage === "ALL" ||
+            (visitStage === "OPEN"
+              ? v.status !== "CLOSED"
+              : v.status === visitStage);
+          const query = term.trim().toLowerCase();
+          return (
+            matches &&
+            (query.startsWith("#")
+              ? query === "#" + v.ticket
+              : [
+                  v.patient.name,
+                  v.doctor.user.name,
+                  v.bed || "",
+                  String(v.ticket),
+                ].some((value) => value.toLowerCase().includes(query)))
+          );
+        })
+      : [];
   const cols = Object.keys(rows[0] || {}).filter(
     (k) =>
       ![
@@ -723,8 +747,57 @@ function View() {
           }}
         />
       )}
+      {page === "visits" && data && (
+        <Box>
+          <SimpleGrid spacing={3} minChildWidth="190px">
+            <label>
+              Visit status
+              <Select
+                value={visitStage}
+                onChange={(e) => stage(e.target.value)}
+              >
+                <option value="OPEN">Open visits</option>
+                <option value="ALL">All visits</option>
+                {Array.from(
+                  new Set<string>([...rows.map((v) => v.status), visitStage]),
+                )
+                  .filter((value) => !["ALL", "OPEN"].includes(value))
+                  .sort()
+                  .map((value) => (
+                    <option key={value} value={value}>
+                      {value.split("_").join(" ")} (
+                      {rows.filter((r) => r.status === value).length})
+                    </option>
+                  ))}
+              </Select>
+            </label>
+            <label>
+              Search visits
+              <Input
+                value={term}
+                onChange={(e) => findVisit(e.target.value)}
+                placeholder="#ticket, name or bed"
+              />
+            </label>
+          </SimpleGrid>
+          <Text role="status">
+            Showing {visits.length} of {rows.length} visits
+          </Text>
+          <Button
+            onClick={() => {
+              stage("OPEN");
+              findVisit("");
+            }}
+          >
+            Reset filters
+          </Button>
+          <Button isDisabled={busy} onClick={() => reload((n) => n + 1)}>
+            Refresh queue
+          </Button>
+        </Box>
+      )}
       {page === "visits" &&
-        rows.map((v) => (
+        visits.map((v) => (
           <Box key={v.id} p={4} borderWidth="1px">
             <Heading size="sm">
               #{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}{" "}

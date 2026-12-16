@@ -130,6 +130,18 @@ test("live patient export and booking, then administrator registration, booking 
     await page.locator("[name=date]").fill("2099-02-01T11:00");
     await page.getByRole("button", { name: "Save appointment" }).click();
     await expect(page.getByText(name, { exact: true })).toBeVisible();
+    const closedVisit = await db.visit.create({
+      data: { doctorId: doctor.id, patientId: patient.id, status: "CLOSED" },
+    });
+    await page.getByRole("link", { name: "Visit queue", exact: true }).click();
+    await page
+      .getByPlaceholder("#ticket, name or bed")
+      .fill("#" + closedVisit.ticket);
+    await expect(page.getByText(/Showing 0 of/)).toBeVisible();
+    await page
+      .getByRole("combobox", { name: "Visit status" })
+      .selectOption("CLOSED");
+    await expect(page.getByText(/Showing 1 of/)).toBeVisible();
     await page.getByRole("link", { name: "Wards and beds" }).click();
     const code = randomUUID();
     await page.locator("[name=ward]").fill("Test");
