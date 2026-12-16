@@ -21,6 +21,7 @@ import api from "../services/api";
 
 const forms: Record<string, string[]> = {
   "billing/receipts":[],
+  "dashboard/operations":[],
   visits:["patientId","doctorId"],
   patients: ["name", "age", "gender", "contact"],
   doctors: ["userId", "specialization"],
@@ -159,6 +160,7 @@ function View() {
         ))}
       </Stack>
       <Heading textTransform="capitalize">{label(page)}</Heading>
+      {page==="dashboard/operations"&&<Button onClick={()=>window.print()}>Print report</Button>}
       {error && (
         <Text role="alert" color="red.600">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>

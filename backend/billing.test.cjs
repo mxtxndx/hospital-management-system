@@ -17,3 +17,11 @@ test('partial payment, settlement and duplicate rejection',async()=>{
  await assert.rejects(service.recordPayment('b',0.2,'c'))
  assert.equal(payments.length,2)
 })
+
+test('report excludes cancelled balances',async()=>{
+ const {Summary}=require('./dist/access')
+ const db={$transaction:items=>Promise.all(items),visit:{groupBy:()=>[]},inventoryItem:{fields:{},findMany:()=>[]},
+ bill:{groupBy:()=>['PENDING','CANCELLED'].map(status=>({status,_count:1,_sum:{totalAmount:new Prisma.Decimal('12.40'),paidAmount:2}}))}}
+ const rows=await new Summary(db,{}).operations()
+ assert.deepEqual(rows.map(r=>r.balance),['10.40',null])
+})

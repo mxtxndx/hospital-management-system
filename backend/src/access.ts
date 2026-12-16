@@ -79,6 +79,18 @@ export class Summary {
   @Post('revoke/:id') revoke(@Param('id',ParseUUIDPipe) id:string){
     return this.db.user.update({where:{id},data:{sessionVersion:{increment:1}},select:{id:true}})
   }
+  @Get("operations") async operations(){
+   const [visits, accounts, stock] = await Promise.all([
+    this.db.visit.groupBy({by:['status'],orderBy:{status:'asc'},_count:true}),
+    this.db.bill.groupBy({by:['status'],orderBy:{status:'asc'},_count:true,_sum:{totalAmount:true,paidAmount:true}}),
+    this.db.inventoryItem.findMany({where:{stock:{lte:this.db.inventoryItem.fields.lowStockAlert}},select:{name:true,stock:true}})
+   ])
+   return [
+    ...visits.map(v=>({category:'Visits',group:v.status,count:v._count,balance:null})),
+    ...accounts.map(a=>({category:'Invoices',group:a.status,count:a._count,balance:a.status==='CANCELLED'?null:a._sum?.totalAmount?.minus(a._sum?.paidAmount||0).toFixed(2)})),
+    ...stock.map(i=>({category:'Low stock',group:i.name,count:i.stock,balance:null}))
+   ]
+  }
   @Get("audit") logs() {
     return this.audit.getLogs(0, 100);
   }
