@@ -58,6 +58,8 @@ test("clinical access and revocation", async (t) => {
       },
       body: JSON.stringify(body),
     });
+    assert.match(response.headers.get("cache-control") || "", /no-store/);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
     const result = await response.json();
     assert.equal(response.status, status, JSON.stringify(result));
     return result;

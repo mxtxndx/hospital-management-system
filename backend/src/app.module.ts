@@ -5,7 +5,8 @@ import { PharmacyController } from "./pharmacy";
 import { VisitsController } from "./visits";
 import { APP_GUARD } from "@nestjs/core";
 import { Access, Summary } from "./access";
-import { Module } from "@nestjs/common";
+import type { Request, Response, NextFunction } from "express";
+import { Module, MiddlewareConsumer, NestModule } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
@@ -46,4 +47,14 @@ import { AuditModule } from "./audit/audit.module";
     { provide: APP_GUARD, useClass: Access },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply((_req: Request, res: Response, next: NextFunction) => {
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        next();
+      })
+      .forRoutes("*");
+  }
+}
