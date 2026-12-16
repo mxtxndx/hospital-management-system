@@ -427,3 +427,8 @@ model ConsentEvent {
  enabled Boolean
  createdAt DateTime @default(now())
 }
+model BranchIdentity {
+ id Int @id
+ code String
+ createdAt DateTime @default(now())
+}

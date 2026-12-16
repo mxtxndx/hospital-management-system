@@ -235,6 +235,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </button>
           <b>{display[path]}</b>
           <span>
+            {user.branch && <b>{user.branch} · </b>}
             {user.name} · {user.role}
           </span>
         </header>

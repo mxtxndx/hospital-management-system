@@ -489,6 +489,14 @@ test("clinical access and revocation", async (t) => {
     await db.consentEvent.count({ where: { patientId: mine.id } }),
     3,
   );
+  await db.bindBranch(process.env.HMS_BRANCH || "local");
+  await assert.rejects(db.bindBranch("unrelated-site"), /different branch/);
+  const jwt = app.get(require("@nestjs/jwt").JwtService);
+  assert.equal(
+    jwt.verify(token).iss,
+    "hms:" + (process.env.HMS_BRANCH || "local"),
+  );
+  assert.throws(() => jwt.verify(token, { issuer: "hms:unrelated-site" }));
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
