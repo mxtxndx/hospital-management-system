@@ -17,7 +17,7 @@ For a new installation supply ADMIN_EMAIL and ADMIN_PASSWORD to node bootstrap-a
 
 ## Authenticator enrollment
 
-Before setting NODE_ENV to production, provision an independent random Base32 TOTP key for each administrator through a secure enrollment channel. Configure the authenticator for six digits, SHA-1 and a 30 second period. Set HMS_TOTP_KEYS in the server secret store to a JSON object mapping user UUIDs to these Base32 strings. Never commit keys. Configured accounts require a code in all environments. Production administrators without a key cannot log in. Enrollment and recovery are manual. Rotate compromised keys and revoke existing sessions. The browser clears the current view on token expiry and reacts to sign-out in another tab. Keep workstation clocks synchronized. Logout invalidates all sessions on the account when the server receives it.
+Before setting NODE_ENV to production, provision an independent random Base32 TOTP key for each administrator through a secure enrollment channel. Configure the authenticator for six digits, SHA-1 and a 30 second period. Set HMS_TOTP_KEYS in the server secret store to a JSON object mapping user UUIDs to these Base32 strings. Never commit keys. Configured accounts require a code in all environments. Production administrators without a key cannot log in. Enrollment and recovery are manual. Rotate compromised keys and revoke existing sessions. Change password requires the current password and a fresh code for enrolled accounts. Successful changes revoke all existing sessions. The browser clears the current view on token expiry and reacts to sign-out in another tab. Keep workstation clocks synchronized. Logout invalidates all sessions on the account when the server receives it.
 
 ## Upgrade rehearsal
 

@@ -1,3 +1,4 @@
+import { BadRequestException } from "@nestjs/common";
 import { TOTP, Secret } from "otpauth";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -42,6 +43,41 @@ export class AuthService {
     throw new UnauthorizedException("Invalid credentials");
   }
 
+  async changePassword(
+    id: string,
+    version: number,
+    current: string,
+    next: string,
+    otp?: string,
+  ) {
+    const account = await this.usersService.findById(id);
+    if (
+      !account ||
+      account.sessionVersion !== version ||
+      Buffer.byteLength(next) > 72 ||
+      !next.trim() ||
+      current === next
+    )
+      throw new BadRequestException("Check password");
+    const validated = await this.validateUser(
+      account.email,
+      current,
+      otp,
+    ).catch((error) => {
+      if (error instanceof UnauthorizedException)
+        throw new BadRequestException("Check current credentials");
+      throw error;
+    });
+    if (validated.id !== id || validated.sessionVersion !== version)
+      throw new UnauthorizedException();
+    const changed = await this.usersService.rotatePassword(
+      id,
+      version,
+      await bcrypt.hash(next, 10),
+    );
+    if (!changed.count) throw new UnauthorizedException();
+    return { changed: true };
+  }
   async login(user: any) {
     const payload = {
       email: user.email,

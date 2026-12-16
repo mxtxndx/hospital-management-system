@@ -252,6 +252,16 @@ test("live patient export and booking, then administrator registration, booking 
     );
     expect(csv).toContain("insurerNet");
     expect(csv).toContain("invoiceOutstanding");
+    await page.getByRole("button", { name: "Change password" }).click();
+    const updated = randomUUID();
+    for (const [name, value] of [
+      ["current", password],
+      ["next", updated],
+      ["repeat", updated],
+    ])
+      await page.locator("#password-change [name=" + name + "]").fill(value);
+    await page.getByRole("button", { name: "Update password" }).click();
+    await expect(page).toHaveURL(/login$/);
   } finally {
     await app.close();
   }

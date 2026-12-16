@@ -230,19 +230,19 @@ model AuditLog {
 }
 
 model Payment {
- gatewayVerifiedAt DateTime?
-  closeoutId String?
-  closeout   Closeout? @relation(fields: [closeoutId], references: [id])
-  method     String    @default("UNSPECIFIED")
-  reference  String?   @unique
-  reversesId String?   @unique
-  reason     String?
-  id         String    @id @default(uuid())
-  billId     String
-  bill       Bill      @relation(fields: [billId], references: [id], onDelete: Restrict)
-  amount     Decimal   @db.Decimal(16, 2)
-  cashierId  String
-  createdAt  DateTime  @default(now())
+  gatewayVerifiedAt DateTime?
+  closeoutId        String?
+  closeout          Closeout? @relation(fields: [closeoutId], references: [id])
+  method            String    @default("UNSPECIFIED")
+  reference         String?   @unique
+  reversesId        String?   @unique
+  reason            String?
+  id                String    @id @default(uuid())
+  billId            String
+  bill              Bill      @relation(fields: [billId], references: [id], onDelete: Restrict)
+  amount            Decimal   @db.Decimal(16, 2)
+  cashierId         String
+  createdAt         DateTime  @default(now())
 }
 
 model Visit {

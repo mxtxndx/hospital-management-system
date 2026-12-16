@@ -826,6 +826,11 @@ test("clinical access and revocation", async (t) => {
   ])
     await assert.rejects(lookup(patch));
   await assert.rejects(ops.checkClaim(claim.id), /Submit/);
+  const replacement = randomUUID();
+  await api("/auth/password", 201, { current: password, next: replacement });
+  await api("/patients", 401);
+  token = (await api("/auth/login", 201, { email, password: replacement }))
+    .access_token;
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

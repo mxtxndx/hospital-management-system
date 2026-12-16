@@ -5,7 +5,10 @@ import { PrismaService } from '../prisma/prisma.service';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
-  async consumeCode(id:string,counter:number){
+ async rotatePassword(id:string,sessionVersion:number,passwordHash:string){
+ return this.prisma.user.updateMany({where:{id,sessionVersion},data:{passwordHash,sessionVersion:{increment:1}}});
+ }
+ async consumeCode(id:string,counter:number){
     const result=await this.prisma.user.updateMany({where:{id,otpCounter:{lt:counter}},data:{otpCounter:counter}})
     return result.count===1
   }

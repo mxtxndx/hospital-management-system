@@ -133,6 +133,7 @@ export class Access extends AuthGuard("jwt") {
       ["close", "closeouts"].includes(method)
     )
       allowed = true;
+    if (resource === "auth" && method === "changePassword") allowed = true;
     if (resource === "summary" && method === "logout") allowed = true;
     if (
       user.role === "DOCTOR" &&

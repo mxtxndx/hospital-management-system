@@ -1,4 +1,4 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
 import { IsOptional, Matches, IsEmail, IsEnum, Length } from 'class-validator'
@@ -7,6 +7,11 @@ class LoginDto {
  @IsOptional() @Matches(/^\d{6}$/) otp?:string
  @IsEmail() email!:string
  @Length(1,72) password!:string
+}
+class PasswordChange {
+ @Length(1,72) current!:string;
+ @Length(12,72) next!:string;
+ @IsOptional() @Matches(/^\d{6}$/) otp?:string;
 }
 class RegisterDto {
  @IsEmail() email!:string
@@ -29,7 +34,11 @@ export class AuthController {
     return {id:user.id,name:user.name,role:user.role};
   }
 
-  @Post('login')
+  @Post("password")
+ changePassword(@Req() req:any,@Body() data:PasswordChange){
+ return this.authService.changePassword(req.user.id,req.user.sessionVersion,data.current,data.next,data.otp)
+ }
+ @Post('login')
   async login(@Body() body: LoginDto) {
     const user = await this.authService.validateUser(
       body.email,

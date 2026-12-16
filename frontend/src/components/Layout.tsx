@@ -261,6 +261,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               </section>
             ),
         )}
+        <PasswordChange />
         <button onClick={logout}>
           <MdLogout />
           Sign out
@@ -295,5 +296,113 @@ export default function Layout({ children }: { children: ReactNode }) {
         </article>
       </main>
     </div>
+  );
+}
+
+function PasswordChange() {
+  const [error, fail] = useState("");
+  const [busy, lock] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => {
+          fail("");
+          (
+            document.getElementById("password-change") as HTMLDialogElement
+          ).showModal();
+        }}
+      >
+        <MdSettings />
+        Change password
+      </button>
+      <dialog
+        id="password-change"
+        style={{
+          margin: "auto",
+          padding: 20,
+          color: "#123",
+          borderRadius: 12,
+          maxWidth: "95vw",
+        }}
+        onClose={(e) => e.currentTarget.querySelector("form")?.reset()}
+      >
+        <form
+          style={{ display: "grid", gap: 12 }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const { current, next, repeat, otp } = Object.fromEntries(
+              new FormData(e.currentTarget),
+            );
+            if (next !== repeat) return fail("Passwords do not match.");
+            if (
+              next === current ||
+              new TextEncoder().encode(String(next)).length > 72
+            )
+              return fail("Use a different password up to 72 bytes.");
+            lock(true);
+            fail("");
+            try {
+              await api.post("/auth/password", {
+                current,
+                next,
+                ...(otp ? { otp } : {}),
+              });
+              localStorage.removeItem("access_token");
+              localStorage.removeItem("user");
+              window.location.replace("/login");
+            } catch {
+              fail("Check your current password and authenticator code.");
+            } finally {
+              lock(false);
+            }
+          }}
+        >
+          <b>Change password and sign out everywhere</b>
+          {["current", "next", "repeat", "otp"].map((name, i) => (
+            <label key={name} style={{ display: "grid" }}>
+              {
+                [
+                  "Current password",
+                  "New password (12+ characters)",
+                  "Repeat new password",
+                  "Authenticator code if enabled",
+                ][i]
+              }
+              <input
+                style={{ border: "1px solid #888", padding: 6 }}
+                name={name}
+                type="password"
+                autoComplete={
+                  [
+                    "current-password",
+                    "new-password",
+                    "new-password",
+                    "one-time-code",
+                  ][i]
+                }
+                required={i !== 3}
+                maxLength={i === 3 ? 6 : 72}
+                minLength={i === 1 ? 12 : 1}
+              />
+            </label>
+          ))}
+          {error && <p role="alert">{error}</p>}
+          <button
+            style={{ color: "#fff", background: "#15635c", padding: 8 }}
+            disabled={busy}
+          >
+            Update password
+          </button>
+          <button
+            type="button"
+            style={{ color: "#123" }}
+            disabled={busy}
+            onClick={(e) => e.currentTarget.closest("dialog")?.close()}
+          >
+            Cancel
+          </button>
+        </form>
+      </dialog>
+    </>
   );
 }
