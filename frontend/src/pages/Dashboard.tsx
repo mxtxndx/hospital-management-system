@@ -237,6 +237,7 @@ function View() {
     setBusy(true);
     setError("");
     const body: any = Object.fromEntries(new FormData(form));
+    if (body.before !== undefined) body.before = Number(body.before);
     if (page === "patients") {
       if (!body.birthDate) delete body.birthDate;
       if (body.birthDate || body.age === "") delete body.age;
@@ -1698,6 +1699,21 @@ function View() {
                               <Input
                                 name="reference"
                                 placeholder="External transaction ID"
+                              />
+                            </>
+                          )}
+                          {action === "stock" && (
+                            <>
+                              <input
+                                type="hidden"
+                                name="before"
+                                value={r.stock}
+                              />
+                              <Input
+                                required
+                                name="reason"
+                                minLength={3}
+                                placeholder="Adjustment reason"
                               />
                             </>
                           )}

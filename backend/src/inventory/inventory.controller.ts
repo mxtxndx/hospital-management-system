@@ -1,6 +1,6 @@
 import * as D from '../inputs'
 import {
-    Controller,
+    Controller,Req,
     Get,
     Post,
     Body,
@@ -34,7 +34,8 @@ export class InventoryController {
         return this.inventoryService.getLowStockItems();
     }
 
-    @Get(':id')
+    @Get("adjustments") history(){return this.inventoryService.adjustments()}
+ @Get(':id')
     findOne(@Param('id', ParseUUIDPipe) id: string) {
         return this.inventoryService.findOne(id);
     }
@@ -51,9 +52,9 @@ export class InventoryController {
     @Patch(':id/stock')
     updateStock(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body() body: D.Quantity,
+        @Body() body:D.Adjustment,@Req() req:any,
     ) {
-        return this.inventoryService.updateStock(id, body.quantity);
+        return this.inventoryService.updateStock(id,body.quantity,req.user.id,body.reason,body.before);
     }
 
     @Delete(':id')

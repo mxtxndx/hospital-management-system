@@ -27,6 +27,10 @@ export class Payment {
 export class Quantity {
   @IsInt() quantity!: number;
 }
+export class Adjustment extends Quantity {
+  @IsInt() @Min(0) before!: number;
+  @Length(3, 300) reason!: string;
+}
 class Line extends Payment {
   @Length(1, 200) description!: string;
   @ValidateIf((_, v) => v !== undefined) @IsUUID() itemId?: string;

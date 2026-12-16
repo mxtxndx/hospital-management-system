@@ -40,6 +40,7 @@ const sections = [
     "Operations",
     [
       "inventory",
+      "inventory/adjustments",
       "pharmacy/batches",
       "pharmacy/prescriptions",
       "pharmacy/dispensing",
@@ -79,6 +80,7 @@ const titles: Record<string, string> = {
   patients: "Patients",
   doctors: "Doctors",
   "medical-records": "Clinical records",
+  "inventory/adjustments": "Stock adjustments",
   inventory: "Inventory",
   "pharmacy/batches": "Stock batches",
   "pharmacy/prescriptions": "Prescriptions",
@@ -127,6 +129,7 @@ const roles: Record<string, string[]> = {
   NURSE: ["visits", "visits/beds"],
   PHARMACIST: [
     "inventory",
+    "inventory/adjustments",
     "pharmacy/batches",
     "pharmacy/prescriptions",
     "pharmacy/dispensing",

@@ -1,0 +1,2 @@
+CREATE TABLE "StockAdjustment" (id TEXT PRIMARY KEY, "itemId" TEXT NOT NULL REFERENCES "InventoryItem"(id),"actorId" TEXT NOT NULL REFERENCES "User"(id),"before" INTEGER NOT NULL,"after" INTEGER NOT NULL, reason TEXT NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX "StockAdjustment_itemId_createdAt_idx" ON "StockAdjustment"("itemId","createdAt");

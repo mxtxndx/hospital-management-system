@@ -236,7 +236,9 @@ test("clinical access and revocation", async (t) => {
   }
   await oneWinner(() => billing.recordPayment(bill.id, 10, doc.userId));
   assert.equal(await db.payment.count({ where: { billId: bill.id } }), 1);
-  await oneWinner(() => inventory.updateStock(item.id, -1));
+  await oneWinner(() =>
+    inventory.updateStock(item.id, -1, doc.userId, "Test count", 1),
+  );
   assert.equal((await inventory.findOne(item.id)).stock, 0);
   const pharmacy = app.get(require("./dist/pharmacy").PharmacyController);
   const staff = { user: { id: doc.userId, role: "PHARMACIST" } };
@@ -1040,6 +1042,17 @@ test("clinical access and revocation", async (t) => {
     3,
   );
   assert.equal((await trace()).review, "Synthetic follow up");
+  await assert.rejects(
+    inventory.updateStock(item.id, -1, doc.userId, "Adjustment", 7),
+    /recorded lots/,
+  );
+  assert.equal((await inventory.findOne(item.id)).stock, 7);
+  const movements = (await inventory.adjustments()).filter(
+    (m) => m.item.name === item.name,
+  );
+  assert.equal(movements.length, 1);
+  assert.equal(movements[0].before, 1);
+  assert.equal(movements[0].after, 0);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

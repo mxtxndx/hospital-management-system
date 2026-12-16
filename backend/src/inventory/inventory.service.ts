@@ -47,15 +47,22 @@ export class InventoryService {
         });
     }
 
-    async updateStock(id: string, quantity: number) {
-        const updated = await this.prisma.inventoryItem.updateMany({
-          where:{id,stock:{gte:Math.max(0,-quantity)}},data:{stock:{increment:quantity}}
-        })
-        if(!updated.count) throw new ConflictException('Item missing or insufficient stock')
-        return this.findOne(id)
-    }
-
-    async getLowStockItems() {
+    async updateStock(id:string,quantity:number,actorId:string,reason:string,before:number){
+ const after=before+quantity;
+ if(!quantity||after<0||after>2147483647||reason.trim().length<3)throw new ConflictException("Check adjustment and reason");
+ return this.prisma.$transaction(async tx=>{
+ const locked=await tx.inventoryItem.updateMany({where:{id,stock:before},data:{stock:after}});
+ if(!locked.count)throw new ConflictException("Stock changed. Refresh before adjusting.");
+ const total=await tx.batch.aggregate({where:{itemId:id},_sum:{quantity:true}});
+ if(after<(total._sum.quantity??0))throw new ConflictException("Cannot reduce stock below recorded lots");
+ await tx.stockAdjustment.create({data:{itemId:id,actorId,before,after,reason:reason.trim()}});
+ return tx.inventoryItem.findUniqueOrThrow({where:{id}})
+ })
+ }
+ async adjustments(){
+ return this.prisma.stockAdjustment.findMany({select:{id:true,item:{select:{name:true}},actor:{select:{name:true}},before:true,after:true,reason:true,createdAt:true},orderBy:{createdAt:"desc"}})
+ }
+ async getLowStockItems() {
         return this.prisma.inventoryItem.findMany({
             where: {
                 stock: {
