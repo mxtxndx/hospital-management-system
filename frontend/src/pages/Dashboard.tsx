@@ -244,6 +244,7 @@ function View() {
     for (const k in body)
       if (types[k] === "number" || k === "quantity") body[k] = Number(body[k]);
     if (page === "visits") {
+      if (body.revision !== undefined) body.revision = Number(body.revision);
       if (body.studyUid === "") delete body.studyUid;
       const observations: Record<string, number> = {};
       for (const k of [
@@ -888,7 +889,55 @@ function View() {
                     event.kind,
                   ) &&
                   (event.report ? (
-                    <Text>Summary released</Text>
+                    <details>
+                      <summary>
+                        Released summary · revision {event.report.revision}
+                      </summary>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (
+                            confirm(
+                              "Replace the patient-facing text? Prior downloads cannot be recalled.",
+                            )
+                          )
+                            save(
+                              e.currentTarget,
+                              "/visits/reports/" + event.report.id,
+                              true,
+                            );
+                        }}
+                      >
+                        <input
+                          type="hidden"
+                          name="revision"
+                          value={event.report.revision}
+                        />
+                        <textarea
+                          rows={4}
+                          aria-label="Corrected summary"
+                          name="summary"
+                          maxLength={4000}
+                          required
+                          defaultValue={event.report.summary}
+                        />
+                        <Input
+                          required
+                          name="reason"
+                          minLength={3}
+                          placeholder="Internal correction reason"
+                        />
+                        <Button isDisabled={busy} type="submit">
+                          Publish correction
+                        </Button>
+                      </form>
+                      {event.report.history.map((entry: any) => (
+                        <Text key={entry.id}>
+                          Revision {entry.revision} · {entry.previous} ·{" "}
+                          {entry.reason}
+                        </Text>
+                      ))}
+                    </details>
                   ) : (
                     <form
                       onSubmit={(e) => {

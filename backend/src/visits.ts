@@ -1,4 +1,11 @@
-import { IsBoolean, IsNumber, ValidateNested, IsObject } from "class-validator";
+import {
+  IsInt,
+  Min,
+  IsBoolean,
+  IsNumber,
+  ValidateNested,
+  IsObject,
+} from "class-validator";
 import { Type } from "class-transformer";
 import {
   Controller,
@@ -24,6 +31,10 @@ class BedDetails {
 }
 class Release {
   @Length(1, 4000) summary!: string;
+}
+class ReportEdit extends Release {
+  @IsInt() @Min(0) revision!: number;
+  @Length(3, 500) reason!: string;
 }
 class CheckIn {
   @IsUUID() patientId!: string;
@@ -166,6 +177,40 @@ export class VisitsController {
       throw error;
     }
   }
+  @Patch("reports/:id")
+  async correctReport(
+    @Req() req: any,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() input: ReportEdit,
+  ) {
+    if (req.user.role !== "DOCTOR") throw new ForbiddenException();
+    const summary = input.summary.trim(),
+      reason = input.reason.trim();
+    return this.db.$transaction(async (tx) => {
+      const old = await tx.releasedReport.findFirst({
+        where: { id, visit: { doctor: { userId: req.user.id } } },
+      });
+      if (!old) throw new ForbiddenException();
+      if (!summary || summary === old.summary || reason.length < 3)
+        throw new ConflictException("Provide a changed summary and reason");
+      const changed = await tx.releasedReport.updateMany({
+        where: { id, revision: input.revision },
+        data: { revision: { increment: 1 }, summary, revisedAt: new Date() },
+      });
+      if (!changed.count)
+        throw new ConflictException("Refresh the report before correcting");
+      await tx.reportRevision.create({
+        data: {
+          reportId: id,
+          revision: old.revision,
+          previous: old.summary,
+          actorId: req.user.id,
+          reason,
+        },
+      });
+      return { revision: old.revision + 1 };
+    });
+  }
   @Get() queue(@Req() req: any) {
     const prefix =
       req.user.role === "LAB"
@@ -206,7 +251,17 @@ export class VisitsController {
                   observations: true,
                   createdAt: true,
                   studyUid: req.user.role === "DOCTOR",
-                  report: { select: { id: true } },
+                  report:
+                    req.user.role === "DOCTOR"
+                      ? {
+                          select: {
+                            id: true,
+                            summary: true,
+                            revision: true,
+                            history: { orderBy: { revision: "desc" } },
+                          },
+                        }
+                      : false,
                 },
               }
             : false,

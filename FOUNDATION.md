@@ -51,7 +51,7 @@ Administrators and the record's doctor may attach trusted PDF, JPEG and PNG file
 
 Radiology staff may record the numeric Study Instance UID with the report. Set VITE_IMAGING_VIEWER_URL at frontend build time to a trusted HTTPS viewer that accepts StudyInstanceUIDs as a query parameter. Omit it to disable links. Opening the link shares the UID with that viewer. Configure authentication separately and never embed credentials. There is no image upload, archive lookup or verification of study ownership.
 
-The assigned doctor can release separate discharge instructions to the linked patient from a discharge event. Internal notes are excluded. Review the text before submitting because release is final.
+The assigned doctor can release separate discharge instructions to the linked patient from a discharge event. Internal notes are excluded. The assigned doctor can correct a released summary with a reason. Prior text and reasons remain internal. The portal and new exports show the latest version. Previous downloads cannot be recalled. Contact patients separately about material changes.
 
 ## Optional mobile money verification
 

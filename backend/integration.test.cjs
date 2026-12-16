@@ -986,6 +986,24 @@ test("clinical access and revocation", async (t) => {
     ).date,
     portalCandidate.date,
   );
+  const fixReport = (id) =>
+    visits.correctReport({ user: { role: "DOCTOR", id } }, instructions.id, {
+      revision: 0,
+      summary: "Updated instructions",
+      reason: "Internal review",
+    });
+  await assert.rejects(fixReport(other.id));
+  await oneWinner(() => fixReport(doc.userId));
+  assert.equal(
+    await db.reportRevision.count({ where: { reportId: instructions.id } }),
+    1,
+  );
+  const publicCopy = await summary.reports({ user });
+  assert.equal(
+    publicCopy.find((r) => r.id === instructions.id).summary,
+    "Updated instructions",
+  );
+  assert.ok(!JSON.stringify(publicCopy).includes("Internal review"));
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

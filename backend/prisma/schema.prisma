@@ -360,6 +360,9 @@ model Claim {
 }
 
 model ReleasedReport {
+ revision Int @default(0)
+ revisedAt DateTime?
+ history ReportRevision[]
   id         String     @id @default(uuid())
   visitId    String
   visit      Visit      @relation(fields: [visitId], references: [id])
@@ -463,4 +466,16 @@ model ReminderAttempt {
   actorId       String
   state         String
   attemptedAt   DateTime    @default(now())
+}
+
+model ReportRevision {
+ id String @id @default(uuid())
+ reportId String
+ report ReleasedReport @relation(fields:[reportId],references:[id])
+ revision Int
+ previous String
+ reason String
+ actorId String
+ createdAt DateTime @default(now())
+ @@unique([reportId,revision])
 }

@@ -364,6 +364,8 @@ export class Summary {
       where: { visit: { patient: { id: patient.id, accountId: req.user.id } } },
       select: {
         id: true,
+        revision: true,
+        revisedAt: true,
         summary: true,
         createdAt: true,
         event: { select: { kind: true } },
@@ -381,10 +383,11 @@ export class Summary {
           fullUrl: "urn:uuid:" + r.id,
           resource: {
             resourceType: "DocumentReference",
+            meta: { versionId: String(r.revision) },
             id: r.id,
             status: "current",
             subject: { reference: fullUrl },
-            date: r.createdAt.toISOString(),
+            date: (r.revisedAt ?? r.createdAt).toISOString(),
             type: {
               text:
                 r.event.kind === "DISCHARGE"
@@ -411,6 +414,8 @@ export class Summary {
       where: { visit: { patient: { accountId: req.user.id } } },
       select: {
         id: true,
+        revision: true,
+        revisedAt: true,
         createdAt: true,
         event: { select: { kind: true } },
         summary: true,
@@ -419,7 +424,8 @@ export class Summary {
     });
     return rows.map((r) => ({
       id: r.id,
-      date: r.createdAt,
+      date: r.revisedAt ?? r.createdAt,
+      revision: r.revision,
       department:
         r.event.kind === "DISCHARGE"
           ? "Discharge"

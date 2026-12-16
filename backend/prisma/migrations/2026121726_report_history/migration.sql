@@ -1,0 +1,3 @@
+ALTER TABLE "ReleasedReport" ADD COLUMN revision INT NOT NULL DEFAULT 0, ADD COLUMN "revisedAt" TIMESTAMP(3);
+CREATE TABLE "ReportRevision" (id TEXT PRIMARY KEY,"reportId" TEXT NOT NULL REFERENCES "ReleasedReport"(id),revision INT NOT NULL,previous TEXT NOT NULL,reason TEXT NOT NULL,"actorId" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX "ReportRevision_reportId_revision_key" ON "ReportRevision"("reportId",revision);
