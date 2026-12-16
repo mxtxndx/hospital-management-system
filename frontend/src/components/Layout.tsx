@@ -83,7 +83,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const path = useLocation().pathname.slice(1);
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-  if(user.role==="LAB"||user.role==="RADIOLOGY")titles.visits=user.role==="LAB"?"Lab worklist":"Imaging worklist"
+  const display:Record<string,string>={...titles,visits:user.role==="LAB"?"Lab worklist":user.role==="RADIOLOGY"?"Imaging worklist":titles.visits}
   const allowed = (p: string) =>
     p === "" || user.role === "ADMIN"&&!["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts"].includes(p) || roles[user.role]?.includes(p);
   if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
@@ -131,7 +131,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                       to={"/" + p}
                     >
                       <Icon />
-                      {titles[p]}
+                      {display[p]}
                     </NavLink>
                   );
                 })}
@@ -152,7 +152,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           >
             {open ? <MdClose /> : <MdMenu />}
           </button>
-          <b>{titles[path]}</b>
+          <b>{display[path]}</b>
           <span>
             {user.name} · {user.role}
           </span>

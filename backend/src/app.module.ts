@@ -1,3 +1,5 @@
+import {APP_INTERCEPTOR} from '@nestjs/core'
+import {Outcomes} from './audit/outcomes'
 import {OperationsController} from './operations'
 import {PharmacyController} from './pharmacy'
 import {VisitsController} from './visits'
@@ -34,6 +36,6 @@ import { AuditModule } from './audit/audit.module';
     AuditModule,
   ],
   controllers: [OperationsController,Summary,VisitsController,PharmacyController],
-  providers: [{provide:APP_GUARD,useClass:Access}],
+  providers: [{provide:APP_INTERCEPTOR,useClass:Outcomes},{provide:APP_GUARD,useClass:Access}],
 })
 export class AppModule {}

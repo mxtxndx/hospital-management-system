@@ -76,4 +76,12 @@ export const usersAPI = {
   getAll: () => api.get('/users'),
 }
 
+api.interceptors.response.use(response=>response,error=>{
+ if(error.response?.status===401&&error.config?.url!=='/auth/login'&&localStorage.getItem('access_token')){
+ localStorage.removeItem('access_token')
+ localStorage.removeItem('user')
+ window.location.replace('/login')
+ }
+ return Promise.reject(error)
+})
 export default api

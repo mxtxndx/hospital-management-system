@@ -365,6 +365,7 @@ function View() {
                 {cols.map((k) => (
                   <Th key={k}>{label(k)}</Th>
                 ))}
+                {page==="users"&&<Th>Sessions</Th>}
                 {action && <Th>Update</Th>}
               </Tr>
             </Thead>
@@ -381,6 +382,10 @@ function View() {
                       {r[k]?.user?.name || r[k]?.name || String(r[k] ?? "—")}
                     </Td>
                   ))}
+                  {page==="users"&&<Td><Button onClick={async()=>{
+                   if(!confirm("Sign out all sessions for "+r.name+"?"))return
+                   try{await api.post("/dashboard/revoke/"+r.id);window.alert("Sessions revoked")}catch{setError("Session revocation failed")}
+                  }}>Revoke sessions</Button></Td>}
                   {action==="status"&&!next[r.status]?<Td>Final</Td>:action && (
                     <Td>
                       <form

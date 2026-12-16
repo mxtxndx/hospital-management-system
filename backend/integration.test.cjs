@@ -191,6 +191,8 @@ test("clinical access and revocation", async (t) => {
   await assert.rejects(summary.demographics({user:{id:other.id}}))
   const portal=await summary.portal({user})
   assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
+  assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'SUCCESS AppointmentsController.reschedule'}}),1)
+  assert.equal(await db.auditLog.count({where:{userId:doc.userId,targetId:booking.id,action:'FAILED AppointmentsController.reschedule'}}),1)
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
