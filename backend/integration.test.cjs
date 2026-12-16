@@ -442,6 +442,17 @@ test("clinical access and revocation", async (t) => {
     await db.supplierPayment.count({ where: { invoiceId: invoice.id } }),
     2,
   );
+  const drawerUser = { user: { id: doc.userId, role: "CASHIER" } };
+  await oneWinner(() =>
+    ops.close(drawerUser, { opening: 100, counted: 99.95 }),
+  );
+  const drawers = await ops.closeouts(drawerUser);
+  assert.equal(drawers.length, 1);
+  assert.equal(drawers[0].variance.toFixed(2), "-0.05");
+  await assert.rejects(
+    ops.close(drawerUser, { opening: 100, counted: 100 }),
+    /unreconciled/,
+  );
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

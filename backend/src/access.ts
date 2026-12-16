@@ -116,6 +116,12 @@ export class Access extends AuthGuard("jwt") {
       user.role === "PHARMACIST"
     )
       allowed = false;
+    if (
+      resource === "operations" &&
+      user.role === "CASHIER" &&
+      ["close", "closeouts"].includes(method)
+    )
+      allowed = true;
     if (resource === "summary" && method === "logout") allowed = true;
     if (
       user.role === "DOCTOR" &&

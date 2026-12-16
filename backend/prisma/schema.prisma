@@ -33,6 +33,7 @@ enum BillStatus {
 }
 
 model User {
+ closeouts Closeout[]
  payroll Payroll[]
  leaves StaffLeave[]
   shifts         Shift[]
@@ -222,6 +223,8 @@ model AuditLog {
 }
 
 model Payment {
+ closeoutId String?
+ closeout Closeout? @relation(fields:[closeoutId],references:[id])
   method     String   @default("UNSPECIFIED")
   reference  String?  @unique
   reversesId String?  @unique
@@ -383,5 +386,16 @@ model SupplierPayment {
  invoice SupplierInvoice @relation(fields:[invoiceId],references:[id])
  reference String @unique
  amount Decimal @db.Decimal(16,2)
+ createdAt DateTime @default(now())
+}
+model Closeout {
+ id String @id @default(uuid())
+ cashierId String
+ cashier User @relation(fields:[cashierId],references:[id])
+ payments Payment[]
+ opening Decimal @db.Decimal(16,2)
+ counted Decimal @db.Decimal(16,2)
+ expected Decimal @db.Decimal(16,2)
+ variance Decimal @db.Decimal(16,2)
  createdAt DateTime @default(now())
 }

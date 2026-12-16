@@ -1,3 +1,4 @@
+import { Req } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Matches, IsNumber } from "class-validator";
 import {
@@ -62,6 +63,10 @@ class SupplierInvoiceInput extends SupplierAmount {
 }
 class SupplierPaymentInput extends SupplierAmount {
   @IsUUID() invoiceId!: string;
+}
+class Drawer {
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) opening!: number;
+  @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) counted!: number;
 }
 @Controller("operations")
 export class OperationsController {
@@ -249,6 +254,48 @@ export class OperationsController {
           throw new ConflictException("Payment reference already recorded");
         throw e;
       });
+  }
+
+  @Get("closeouts") closeouts(@Req() req: any) {
+    return this.db.closeout.findMany({
+      where: req.user.role === "ADMIN" ? {} : { cashierId: req.user.id },
+      include: { cashier: { select: { name: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+  @Post("closeouts") close(@Req() req: any, @Body() input: Drawer) {
+    const cashierId = req.user.id;
+    return this.db.$transaction(
+      async (tx) => {
+        const where = { cashierId, method: "CASH", closeoutId: null };
+        const entries = await tx.payment.findMany({
+          where,
+          select: { id: true, amount: true },
+        });
+        if (!entries.length)
+          throw new ConflictException("No unreconciled cash transactions");
+        const expected = entries.reduce(
+          (sum, p) => sum.plus(p.amount),
+          new Prisma.Decimal(input.opening),
+        );
+        const record = await tx.closeout.create({
+          data: {
+            ...input,
+            cashierId,
+            expected,
+            variance: new Prisma.Decimal(input.counted).minus(expected),
+          },
+        });
+        const updated = await tx.payment.updateMany({
+          where: { ...where, id: { in: entries.map((p) => p.id) } },
+          data: { closeoutId: record.id },
+        });
+        if (updated.count !== entries.length)
+          throw new ConflictException("Another closeout was posted");
+        return record;
+      },
+      { isolationLevel: "Serializable" },
+    );
   }
   @Post("shifts") shift(@Body() input: Shift) {
     const starts = new Date(input.starts),

@@ -35,6 +35,7 @@ const forms: Record<string, string[]> = {
   ],
   "operations/payables": ["purchaseId", "reference", "amount", "due"],
   "operations/settlements": ["invoiceId", "reference", "amount"],
+  "operations/closeouts": ["opening", "counted"],
   "operations/shifts": ["userId", "department", "starts", "ends"],
   "operations/purchases": ["itemId", "supplier", "quantity"],
   "dashboard/portal": ["doctorId", "date"],
@@ -67,6 +68,8 @@ const label = (key: string) =>
     .replace(/[-/]/g, " ");
 const types: Record<string, string> = {
   birthDate: "date",
+  opening: "number",
+  counted: "number",
   period: "month",
   base: "number",
   allowances: "number",
@@ -182,6 +185,11 @@ function View() {
       !window.confirm(
         "Have you verified this account and patient identity? This grants access to appointments and bills.",
       )
+    )
+      return;
+    if (
+      page === "operations/closeouts" &&
+      !confirm("Finalize cash drawer count?")
     )
       return;
     setBusy(true);
@@ -300,6 +308,13 @@ function View() {
         <Text>
           Enter monthly pay and all deductions in the same currency. Approval
           records a review only. No taxes are calculated or funds transferred.
+        </Text>
+      )}
+      {page === "operations/closeouts" && (
+        <Text>
+          Close your drawer against all your unreconciled cash transactions,
+          including reversals. Enter your opening float and the physical cash
+          counted.
         </Text>
       )}
       {page === "dashboard/cashbook" && (
@@ -483,9 +498,14 @@ function View() {
                       defaultValue={editing?.[f]}
                       type={types[f] || "text"}
                       step={
-                        ["base", "deductions", "allowances", "amount"].includes(
-                          f,
-                        )
+                        [
+                          "opening",
+                          "counted",
+                          "base",
+                          "deductions",
+                          "allowances",
+                          "amount",
+                        ].includes(f)
                           ? ".01"
                           : undefined
                       }
