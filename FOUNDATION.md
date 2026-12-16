@@ -41,7 +41,7 @@ In frontend run npx playwright test. The default configuration uses Microsoft Ed
 
 ## Branch deployments
 
-Use a separate database, database login, JWT_SECRET, origin and application deployment for each branch. Set HMS_BRANCH before the first startup, including upgrades. Use 1 to 48 lowercase letters, digits or hyphens starting with a letter. Production requires this setting. Development defaults to local. The first startup records the code in the database. A different code will prevent startup, including after restoring an archive. Existing users must sign in again because tokens now require a branch issuer. This arrangement provides no consolidated reporting.
+Use a separate database, database login, JWT_SECRET, origin and application deployment for each branch. Set HMS_BRANCH before the first startup, including upgrades. Use 1 to 48 lowercase letters, digits or hyphens starting with a letter. Production requires this setting. Development defaults to local. The first startup records the code in the database. A different code will prevent startup, including after restoring an archive. Existing users must sign in again because tokens now require a branch issuer. Administrators can download monthly aggregate counts under Reports and combine up to 100 trusted files locally. Each file must represent one distinct branch and the same UTC month. Counts reflect visits created, admissions and discharges during the period, not unique patients. Imports are unsigned. Verify provenance separately. There is no live connection between branch databases.
 
 ## Imaging and discharge
 

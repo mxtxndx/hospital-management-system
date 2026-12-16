@@ -196,6 +196,25 @@ export class Summary {
       select: { id: true },
     });
   }
+  @Get("activity/:month")
+  async activity(@Param("month") month: string) {
+    if (!/^[1-9][0-9]{3}-(0[1-9]|1[012])$/.test(month))
+      throw new ConflictException("Invalid month");
+    const gte = new Date(month + "-01T00:00:00Z"),
+      lt = new Date(gte);
+    lt.setUTCMonth(lt.getUTCMonth() + 1);
+    const createdAt = { gte, lt };
+    const [site, visits, admissions, discharges] = await this.db.$transaction(
+      [
+        this.db.branchIdentity.findUniqueOrThrow({ where: { id: 1 } }),
+        this.db.visit.count({ where: { createdAt } }),
+        this.db.visitEvent.count({ where: { createdAt, kind: "ADMIT" } }),
+        this.db.visitEvent.count({ where: { createdAt, kind: "DISCHARGE" } }),
+      ],
+      { isolationLevel: "RepeatableRead" },
+    );
+    return { branch: site.code, month, visits, admissions, discharges };
+  }
   @Get("operations") async operations() {
     const [visits, accounts, stock] = await Promise.all([
       this.db.visit.groupBy({

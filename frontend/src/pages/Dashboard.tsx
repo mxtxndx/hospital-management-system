@@ -352,6 +352,7 @@ function View() {
           </Button>
         </Box>
       )}
+      {page === "dashboard/operations" && admin && <BranchActivity />}
       {page === "dashboard/cashbook" && (
         <Text>
           Net collections by UTC day, cashier and payment method. Reversals are
@@ -1004,4 +1005,107 @@ function viewer(uid: string) {
   } catch {
     return;
   }
+}
+
+function BranchActivity() {
+  const [month, choose] = useState(new Date().toISOString().slice(0, 7));
+  const [message, show] = useState("");
+  return (
+    <Box borderWidth="1px" p={4}>
+      <Heading size="sm">Monthly branch activity (UTC)</Heading>
+      <label>
+        Report month
+        <Input
+          type="month"
+          value={month}
+          onChange={(e) => {
+            choose(e.target.value);
+            show("");
+          }}
+        />
+      </label>
+      <Button
+        isDisabled={!month}
+        onClick={async () => {
+          try {
+            const { data } = await api.get("/dashboard/activity/" + month);
+            const a = document.createElement("a");
+            a.download = data.branch + "-" + month + ".json";
+            a.href = URL.createObjectURL(
+              new Blob([JSON.stringify(data)], { type: "application/json" }),
+            );
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          } catch {
+            show("Branch export failed");
+          }
+        }}
+      >
+        Download branch counts
+      </Button>
+      <Text>
+        Combine trusted files from distinct branches for the selected month.
+        Files stay in this browser.
+      </Text>
+      <label>
+        Combine branch reports
+        <Input
+          key={month}
+          type="file"
+          accept=".json"
+          multiple
+          onChange={async (e) => {
+            const input = e.currentTarget,
+              files = Array.from(input.files || []);
+            input.value = "";
+            show("");
+            try {
+              const seen = new Set<string>(),
+                totals = [0, 0, 0];
+              if (!files.length || files.length > 100) throw Error();
+              for (const file of files) {
+                if (file.size > 2048) throw Error();
+                const row = JSON.parse(await file.text());
+                if (
+                  Object.keys(row).sort().join() !==
+                    "admissions,branch,discharges,month,visits" ||
+                  typeof row.branch !== "string" ||
+                  !/^[a-z][a-z0-9-]{0,47}$/.test(row.branch) ||
+                  seen.has(row.branch) ||
+                  row.month !== month
+                )
+                  throw Error();
+                seen.add(row.branch);
+                [row.visits, row.admissions, row.discharges].forEach((n, i) => {
+                  if (
+                    !Number.isSafeInteger(n) ||
+                    n < 0 ||
+                    !Number.isSafeInteger(totals[i] + n)
+                  )
+                    throw Error();
+                  totals[i] += n;
+                });
+              }
+              if (input.isConnected)
+                show(
+                  Array.from(seen).sort().join(", ") +
+                    " · Visits " +
+                    totals[0] +
+                    " · Admissions " +
+                    totals[1] +
+                    " · Discharges " +
+                    totals[2],
+                );
+            } catch {
+              if (input.isConnected)
+                show(
+                  "Check month, duplicate branches and report format. Select up to 100 files.",
+                );
+            }
+          }}
+        />
+      </label>
+      <Text role="status">{message}</Text>
+    </Box>
+  );
 }

@@ -157,6 +157,33 @@ test("live patient export and booking, then administrator registration, booking 
     await expect(
       page.getByRole("button", { name: "Export CSV" }),
     ).toBeVisible();
+    await page.getByRole("link", { name: "Reports", exact: true }).click();
+    const reportDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download branch counts" }).click();
+    const data = JSON.parse(
+      require("node:fs").readFileSync(
+        await (await reportDownload).path(),
+        "utf8",
+      ),
+    );
+    const reportFile = (branch) => ({
+      name: branch + ".json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          ...data,
+          branch,
+          visits: 2,
+          admissions: 1,
+          discharges: 0,
+        }),
+      ),
+    });
+    const upload = page.getByLabel("Combine branch reports");
+    await upload.setInputFiles([reportFile("east"), reportFile("west")]);
+    await expect(page.getByText(/Visits 4 · Admissions 2/)).toBeVisible();
+    await upload.setInputFiles([reportFile("east"), reportFile("east")]);
+    await expect(page.getByText(/Check month, duplicate/)).toBeVisible();
   } finally {
     await app.close();
   }

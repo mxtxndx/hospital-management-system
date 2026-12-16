@@ -571,6 +571,18 @@ test("clinical access and revocation", async (t) => {
   await assert.rejects(cancelOwn(other.id, booking.date));
   await assert.rejects(cancelOwn(user.id, booking.date));
   await oneWinner(() => cancelOwn(user.id, new Date(+slot + 3600000)));
+  const monthly = await summary.activity(
+    discharge.createdAt.toISOString().slice(0, 7),
+  );
+  assert.ok(monthly.discharges >= 1);
+  assert.deepEqual(Object.keys(monthly).sort(), [
+    "admissions",
+    "branch",
+    "discharges",
+    "month",
+    "visits",
+  ]);
+  await assert.rejects(summary.activity("2026-13"));
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });
