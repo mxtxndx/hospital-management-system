@@ -184,6 +184,30 @@ test("live patient export and booking, then administrator registration, booking 
     await expect(page.getByText(/Visits 4 · Admissions 2/)).toBeVisible();
     await upload.setInputFiles([reportFile("east"), reportFile("east")]);
     await expect(page.getByText(/Check month, duplicate/)).toBeVisible();
+    await page.route("**/api/billing/receipts", (route) =>
+      route.fulfill({
+        json: [
+          { id: "one", reference: "AB", method: "MTN", amount: "1.1" },
+          { id: "two", reference: "CD", method: "AIRTEL", amount: "3" },
+          { id: "three", reference: "EF", method: "MTN", amount: "4" },
+          { id: "four", reversesId: "three", method: "MTN", amount: "-4" },
+        ],
+      }),
+    );
+    await page.getByRole("link", { name: "Receipts", exact: true }).click();
+    const entries = page.getByLabel("Statement entries");
+    await entries.fill("MTN,AB,1.10\nAIRTEL,CD,3.01\nMTN,EF,4\nMTN,GH,5");
+    await page.getByText("Compare receipts").click();
+    for (const label of [
+      "MTN AB · Matched",
+      "AIRTEL CD · Amount mismatch",
+      "MTN EF · Reversed",
+      "MTN GH · Missing receipt",
+    ])
+      await expect(page.getByText(label)).toBeVisible();
+    await entries.fill("MTN,AB,1\nMTN,AB,2");
+    await page.getByText("Compare receipts").click();
+    await expect(page.getByText(/duplicate references/)).toBeVisible();
   } finally {
     await app.close();
   }

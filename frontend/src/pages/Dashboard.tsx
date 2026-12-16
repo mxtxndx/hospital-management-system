@@ -353,6 +353,9 @@ function View() {
         </Box>
       )}
       {page === "dashboard/operations" && admin && <BranchActivity />}
+      {page === "billing/receipts" && admin && Array.isArray(data) && (
+        <Reconciliation rows={rows} />
+      )}
       {page === "dashboard/cashbook" && (
         <Text>
           Net collections by UTC day, cashier and payment method. Reversals are
@@ -1106,6 +1109,101 @@ function BranchActivity() {
         />
       </label>
       <Text role="status">{message}</Text>
+    </Box>
+  );
+}
+
+function Reconciliation({
+  rows,
+}: {
+  rows: {
+    id: string;
+    reference: string | null;
+    method: string;
+    amount: string;
+    reversesId: string | null;
+  }[];
+}) {
+  const [input, setInput] = useState("");
+  const [outcome, setOutcome] = useState<string[]>([]);
+  function compare() {
+    const receipts = new Map(
+      rows.filter((r) => r.reference).map((r) => [r.reference, r]),
+    );
+    const reversed = new Set(rows.map((r) => r.reversesId));
+    const seen = new Set<string>();
+    function cents(amount: string) {
+      if (!/^[0-9]{1,14}(?:[.][0-9]{1,2})?$/.test(amount)) throw Error();
+      const [whole, part = ""] = amount.split(".");
+      return whole.replace(/^0+(?=[0-9])/, "") + part.padEnd(2, "0");
+    }
+    try {
+      const lines = input.trim().split(/\r?\n/);
+      if (lines.length > 500) throw Error();
+      const results = lines.map((line) => {
+        const fields = line.split(",").map((v) => v.trim());
+        const [method, ref, value] = fields;
+        if (
+          fields.length !== 3 ||
+          !["MTN", "AIRTEL"].includes(method) ||
+          !ref ||
+          seen.has(ref) ||
+          cents(value) === "000"
+        )
+          throw Error();
+        seen.add(ref);
+        const receipt = receipts.get(ref);
+        const result = !receipt
+          ? "Missing receipt"
+          : receipt.method !== method
+            ? "Method mismatch"
+            : reversed.has(receipt.id)
+              ? "Reversed"
+              : cents(String(receipt.amount)) !== cents(value)
+                ? "Amount mismatch"
+                : "Matched";
+        return method + " " + ref + " · " + result;
+      });
+      setOutcome(results);
+    } catch {
+      setOutcome([
+        "Check the format, positive amounts and duplicate references. Maximum 500 lines.",
+      ]);
+    }
+  }
+  return (
+    <Box p={3} borderWidth="1px">
+      <Heading size="sm">Mobile money comparison</Heading>
+      <Text>
+        Paste one payment per line in ledger currency, for example
+        MTN,TX123,2500.00 or AIRTEL,TX124,500. Compares supplied entries against
+        loaded receipts only. No payments are posted.
+      </Text>
+      <textarea
+        aria-label="Statement entries"
+        style={{ width: "100%", border: "1px solid #888" }}
+        rows={4}
+        value={input}
+        maxLength={65000}
+        onChange={(e) => {
+          setInput(e.target.value);
+          setOutcome([]);
+        }}
+      />
+      <Button onClick={compare}>Compare receipts</Button>
+      <Button
+        onClick={() => {
+          setInput("");
+          setOutcome([]);
+        }}
+      >
+        Clear entries
+      </Button>
+      <div role="status">
+        {outcome.map((line) => (
+          <Text key={line}>{line}</Text>
+        ))}
+      </div>
     </Box>
   );
 }
