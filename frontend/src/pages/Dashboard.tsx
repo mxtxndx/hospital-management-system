@@ -25,6 +25,7 @@ const forms: Record<string, string[]> = {
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
   "operations/claims":["billId","insurer","reference"],"operations/shifts":["userId","department","starts","ends"],"operations/purchases":["itemId","supplier","quantity"],
+  "dashboard/portal":["doctorId","date"],"dashboard/contact":["contact"],
   "visits/beds":["ward","room","code"],
   visits: ["patientId", "doctorId"],
   patients: ["name", "age", "gender", "contact"],
@@ -83,7 +84,7 @@ function View() {
           page === "patients" ? { skip: offset, take: 25, search } : undefined,
       }),
       ...requests.map((f) =>
-        api.get((f==="billId"?"/operations/":f==="itemId"||page.startsWith("pharmacy/")?"/pharmacy/":"/") + (f==="batchId"?"batches":f.replace("Id", "s")), {
+        api.get(page==="dashboard/portal"?"/dashboard/directory":(f==="billId"?"/operations/":f==="itemId"||page.startsWith("pharmacy/")?"/pharmacy/":"/") + (f==="batchId"?"batches":f.replace("Id", "s")), {
           params: {
             take: 100,
             search: f === "patientId" ? patientSearch : undefined,
@@ -178,7 +179,7 @@ function View() {
     <Stack spacing={6} py={6}>
 
       <Heading textTransform="capitalize">{page==="dashboard"?"Hospital overview":label(page.split("/").pop()!)}</Heading>
-      {page === "dashboard/operations" && (
+      {["dashboard/operations","dashboard/receipts","dashboard/medicines"].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
       )}
       {page === "dashboard/forecast" && (
@@ -277,7 +278,7 @@ function View() {
                 </label>
               ))}
               <Button type="submit" colorScheme="teal" isDisabled={busy}>
-                {editing ? "Save changes" : "Create"}
+                {editing ? "Save changes" : page==="dashboard/portal"?"Book appointment":page==="dashboard/contact"?"Update contact":"Create"}
               </Button>
             </SimpleGrid>
             {editing && (

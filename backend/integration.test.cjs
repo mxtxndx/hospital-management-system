@@ -176,6 +176,13 @@ test("clinical access and revocation", async (t) => {
   assert.equal((await summary.forecast()).length,7)
   const user=await db.user.create({data:{name:'Patient',email:randomUUID()+'@example.org',role:'PATIENT',passwordHash:await bcrypt.hash(password,4)}})
   await summary.link({patientId:mine.id,userId:user.id})
+  await summary.contact({user},{contact:'12345'})
+  assert.equal((await summary.details({user}))[0].contact,'12345')
+  assert.equal((await summary.medicines({user})).length,1)
+  assert.equal((await summary.receipts({user})).length,1)
+  await assert.rejects(summary.book({user},{doctorId:doc.id,date:'2000-01-01T12:30:00Z'}))
+  const appointment=await summary.book({user},{doctorId:doc.id,date:'2099-01-01T12:30:00Z'})
+  assert.equal((await db.appointment.findUniqueOrThrow({where:{id:appointment.id}})).patientId,mine.id)
   const portal=await summary.portal({user})
   assert.equal(portal.filter(entry=>entry.type==='Invoice').length,1)
   await api("/dashboard/logout", 201, {});

@@ -1,5 +1,12 @@
 import { Body, ConflictException } from "@nestjs/common";
-import { IsUUID } from "class-validator";
+import { IsUUID, IsISO8601, Length } from "class-validator";
+class BookingRequest {
+ @IsUUID() doctorId!:string
+ @IsISO8601({strict:true}) date!:string
+}
+class Contact {
+ @Length(3,100) contact!:string
+}
 class AccountLink {
   @IsUUID() patientId!: string;
   @IsUUID() userId!: string;
@@ -73,7 +80,7 @@ export class Access extends AuthGuard("jwt") {
 
     if (
       resource === "summary" &&
-      method === "portal" &&
+      ["portal","book","directory","details","contact","medicines","receipts"].includes(method) &&
       user.role === "PATIENT"
     )
       allowed = true;
@@ -204,6 +211,29 @@ export class Summary {
       where: { accountId: { not: null } },
       select: { name: true, accountId: true },
     });
+  }
+
+  @Get('directory') directory(){
+    return this.db.doctor.findMany({select:{id:true,specialization:true,user:{select:{name:true}}}})
+  }
+  @Post('portal') async book(@Req() req:any,@Body() data:BookingRequest){
+    const patient=await this.db.patient.findUniqueOrThrow({where:{accountId:req.user.id}})
+    const date=new Date(data.date)
+    if(+date<=Date.now())throw new ConflictException('Choose a future appointment')
+    try{return await this.db.appointment.create({data:{doctorId:data.doctorId,patientId:patient.id,date},select:{id:true,date:true}})}
+    catch(e:any){if(e.code==='P2002')throw new ConflictException('Slot unavailable'); throw e}
+  }
+  @Post('contact') contact(@Req() req:any,@Body() data:Contact){
+    return this.db.patient.update({where:{accountId:req.user.id},data:{contact:data.contact},select:{contact:true}})
+  }
+  @Get('contact') async details(@Req() req:any){
+    return this.db.patient.findMany({where:{accountId:req.user.id},select:{contact:true}})
+  }
+  @Get('medicines') medicines(@Req() req:any){
+    return this.db.prescription.findMany({where:{visit:{patient:{accountId:req.user.id}}},select:{id:true,item:{select:{name:true}},directions:true,quantity:true,remaining:true}})
+  }
+  @Get('receipts') receipts(@Req() req:any){
+    return this.db.payment.findMany({where:{bill:{patient:{accountId:req.user.id}}},select:{id:true,billId:true,amount:true,createdAt:true}})
   }
   @Get("portal") async portal(@Req() req: any) {
     const patient = await this.db.patient.findUnique({

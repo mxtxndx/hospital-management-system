@@ -27,7 +27,7 @@ const sections = [
       "patients",
       "doctors",
       "medical-records",
-      "dashboard/portal",
+      "dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts",
     ],
   ],
   [
@@ -57,7 +57,7 @@ const titles: Record<string, string> = {
   users: "Staff accounts",
   "dashboard/links": "Patient accounts",
   "dashboard/audit": "Audit log",
-  "dashboard/portal": "My care",
+  "dashboard/portal": "My care","dashboard/contact":"My contact","dashboard/medicines":"My prescriptions","dashboard/receipts":"My payments",
 };
 const roles: Record<string, string[]> = {
   DOCTOR: ["visits/beds","pharmacy/prescriptions","appointments", "visits", "patients", "doctors", "medical-records"],
@@ -65,7 +65,7 @@ const roles: Record<string, string[]> = {
   LAB:["visits"],RADIOLOGY:["visits"],
   NURSE:["visits","visits/beds"],
   PHARMACIST: ["inventory","pharmacy/batches","pharmacy/prescriptions","pharmacy/dispensing"],
-  PATIENT: ["dashboard/portal"],
+  PATIENT: ["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts"],
 };
 const icons: Record<string, typeof MdPeople> = {
   "": MdDashboard,
@@ -85,7 +85,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   if(user.role==="LAB"||user.role==="RADIOLOGY")titles.visits=user.role==="LAB"?"Lab worklist":"Imaging worklist"
   const allowed = (p: string) =>
-    p === "" || user.role === "ADMIN" || roles[user.role]?.includes(p);
+    p === "" || user.role === "ADMIN"&&!["dashboard/portal","dashboard/contact","dashboard/medicines","dashboard/receipts"].includes(p) || roles[user.role]?.includes(p);
   if (!Object.hasOwnProperty.call(titles, path) || !allowed(path))
     return <Navigate to="/" replace />;
   if(!path&&["LAB","RADIOLOGY","NURSE"].includes(user.role))return <Navigate to="/visits" replace/>
