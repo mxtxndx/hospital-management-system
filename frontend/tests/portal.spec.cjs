@@ -1,9 +1,9 @@
 const { test, expect } = require("@playwright/test");
 const { randomUUID } = require("node:crypto");
-test("live patient export and booking, then administrator registration, booking and bed setup", async ({
+test("live patient export and booking, then administrator registration, booking bed setup, leave and payroll", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   test.skip(
     !process.env.HMS_E2E,
     "Requires a disposable local hms_test database",
@@ -125,6 +125,31 @@ test("live patient export and booking, then administrator registration, booking 
     await expect(
       page.getByRole("cell", { name: code.toUpperCase() }),
     ).toBeVisible();
+    for (const [section, fields, expected] of [
+      [
+        "Staff leave",
+        {
+          category: code,
+          starts: "2099-03-01T08:00",
+          ends: "2099-03-02T08:00",
+        },
+        code,
+      ],
+      [
+        "Payroll",
+        { period: "2099-03", base: "4500", allowances: "83", deductions: "21" },
+        "4562",
+      ],
+    ]) {
+      await page.getByRole("link", { name: section, exact: true }).click();
+      await page.locator("[name=userId]").selectOption(doctor.userId);
+      for (const [key, value] of Object.entries(fields))
+        await page.locator("[name=" + key + "]").fill(value);
+      await page.getByText("Create", { exact: true }).click();
+      await expect(
+        page.getByRole("cell", { name: expected, exact: true }).first(),
+      ).toBeVisible();
+    }
   } finally {
     await app.close();
   }

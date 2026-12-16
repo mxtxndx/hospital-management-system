@@ -39,9 +39,17 @@ In frontend run npx playwright test. The default configuration uses Microsoft Ed
 - The portal shows appointments, reminders, payments, released summaries and prescriptions. Its FHIR R4 export contains patient demographics only. It has not been certified against a hospital profile.
 - Request and outcome audit events are separate. Outcome logging is best effort. Access rules and retention policy require local review.
 
-## Outstanding work
+## Branch deployments
 
-Live mobile money, SMS, insurer exchange, imaging archives, multi-site isolation, offline synchronization and clinical AI are not connected. No credentials or patient data should be sent to external providers during local tests. Forecasts use historical averages. Full payroll, leave, supplier accounting, cash drawer closeout, clinical amendments, consent management and production recovery validation remain outside this checkpoint.
+Use a separate database, database login, JWT_SECRET, origin and application deployment for each branch. Set HMS_BRANCH before the first startup, including upgrades. Use 1 to 48 lowercase letters, digits or hyphens starting with a letter. Production requires this setting. Development defaults to local. The first startup records the code in the database. A different code will prevent startup, including after restoring an archive. Existing users must sign in again because tokens now require a branch issuer. This arrangement provides no consolidated reporting.
+
+## Workflow limits
+
+- Calendar drafts stay in the open form during connection loss. On reconnection the schedule reloads. Check the schedule before resubmitting, especially after an interrupted save. Leaving the page discards the draft. There is no persistent offline queue.
+- Clinical corrections preserve previous versions, reasons and editors. Cash closeouts track expected and counted funds by cashier.
+- Admins can record leave, monthly payroll and supplier invoices with partial settlements. Payroll uses entered allowances and deductions. Tax calculation, transfers and automated reconciliation remain outside this workflow.
+- SMS consent can be withdrawn and resets after contact or ownership changes. The reminder list is a masked preview. No SMS is sent.
+- Live payment, insurer, SMS and imaging integrations, clinical AI and production recovery validation remain outstanding. Use synthetic data only. Demand estimates use historical averages.
 
 ## PostgreSQL archive utility
 
