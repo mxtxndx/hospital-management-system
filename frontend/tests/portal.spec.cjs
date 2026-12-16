@@ -174,6 +174,10 @@ test("live patient export and booking, then administrator registration, booking 
         page.getByRole("cell", { name: expected, exact: true }).first(),
       ).toBeVisible();
     }
+    await page.getByRole("link", { name: "Ward occupancy" }).click();
+    await expect(
+      page.getByRole("progressbar", { name: "Test occupancy", exact: true }),
+    ).toBeVisible();
     await page.getByRole("link", { name: "Stock outlook" }).click();
     await expect(
       page.getByRole("button", { name: "Export CSV" }),

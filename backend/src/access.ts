@@ -596,6 +596,26 @@ export class Summary {
       GROUP BY 1,2,3,u.id ORDER BY 1 DESC,2,3
     `;
   }
+  @Get("occupancy") async occupancy() {
+    return this.db.$queryRaw<
+      Array<{
+        ward: string;
+        beds: number;
+        occupied: number;
+        maintenance: number;
+        available: number;
+        occupancyPercent: number | null;
+      }>
+    >`
+ SELECT b.ward,count(*)::int AS beds,
+ count(v.id)::int AS occupied,
+ (count(*) FILTER(WHERE NOT b.serviceable AND v.id IS NULL))::int AS maintenance,
+ (count(*) FILTER(WHERE b.serviceable AND v.id IS NULL))::int AS available,
+ round(count(v.id)*100.0/nullif(count(*) FILTER(WHERE b.serviceable OR v.id IS NOT NULL),0),1)::float8 AS "occupancyPercent"
+ FROM "Bed" b LEFT JOIN "Visit" v ON v.bed=b.code
+ GROUP BY b.ward ORDER BY b.ward
+ `;
+  }
   @Get("stock-outlook")
   async stockOutlook() {
     const now = new Date(),

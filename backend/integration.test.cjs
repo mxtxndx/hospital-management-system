@@ -82,7 +82,7 @@ test("clinical access and revocation", async (t) => {
   });
   assert.equal((await api("/visits", 200))[0].id, visit.id);
   const testBed = await db.bed.create({
-    data: { code: doc.id.toUpperCase(), room: "101", ward: "Test" },
+    data: { code: doc.id.toUpperCase(), room: "101", ward: doc.id },
   });
   const action = async (kind, expected = 200) => {
     const response = await fetch(
@@ -186,10 +186,16 @@ test("clinical access and revocation", async (t) => {
       const change = (serviceable, role = "ADMIN") =>
         service.changeBed({ user: { role } }, testBed.id, { serviceable });
       await assert.rejects(change(false, "NURSE"));
+      const wardCounts = async () =>
+        (await app.get(require("./dist/access").Summary).occupancy()).find(
+          (r) => r.ward === testBed.ward,
+        );
       await change(false);
+      assert.equal((await wardCounts()).occupancyPercent, null);
       await action("ADMIT", 409);
       await change(true);
       await action("ADMIT");
+      assert.equal((await wardCounts()).occupancyPercent, 100);
       await assert.rejects(change(false), /occupied/);
       assert.equal(
         (await db.bed.findUniqueOrThrow({ where: { id: testBed.id } }))
@@ -865,6 +871,11 @@ test("clinical access and revocation", async (t) => {
     await db.appointment.count({ where: { requestId: retryInput.requestId } }),
     1,
   );
+  const emptyWard = (await summary.occupancy()).find(
+    (r) => r.ward === testBed.ward,
+  );
+  assert.equal(emptyWard.available, 1);
+  assert.equal(emptyWard.occupancyPercent, 0);
   await api("/dashboard/logout", 201, {});
   await api("/patients", 401);
 });

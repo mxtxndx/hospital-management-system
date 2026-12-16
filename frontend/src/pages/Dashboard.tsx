@@ -22,6 +22,7 @@ import api from "../services/api";
 const forms: Record<string, string[]> = {
   "billing/receipts": [],
   "dashboard/operations": [],
+  "dashboard/occupancy": [],
   "dashboard/stock-outlook": [],
   "dashboard/forecast": [],
   "dashboard/links": ["patientId", "userId"],
@@ -448,6 +449,7 @@ function View() {
         "operations/claims",
         "dashboard/cashbook",
         "dashboard/operations",
+        "dashboard/occupancy",
         "dashboard/stock-outlook",
         "dashboard/forecast",
       ].includes(page) &&
@@ -480,6 +482,35 @@ function View() {
             Export CSV
           </Button>
         )}
+      {page === "dashboard/occupancy" && (
+        <Box>
+          <Text>
+            Occupied beds as a share of occupied and available beds. Maintenance
+            beds are excluded. Refresh to see new assignments.
+          </Text>
+          <Button onClick={() => reload((n) => n + 1)}>
+            Refresh occupancy
+          </Button>
+          <SimpleGrid minChildWidth="180px" spacing={3}>
+            {rows.map((r) => (
+              <Box key={r.ward} p={3} borderWidth="1px">
+                <b>{r.ward}</b>
+                <Text>
+                  {r.available} available · {r.occupied} occupied
+                </Text>
+                {r.occupancyPercent !== null && (
+                  <progress
+                    style={{ width: "100%" }}
+                    aria-label={r.ward + " occupancy"}
+                    value={r.occupancyPercent}
+                    max={100}
+                  />
+                )}
+              </Box>
+            ))}
+          </SimpleGrid>
+        </Box>
+      )}
       {page === "dashboard/stock-outlook" && (
         <Text>
           Weekly use is the last 28 days of dispensing divided by four, rounded
