@@ -383,8 +383,8 @@ function View() {
               ? "stock"
               : "";
   return (
-    <Stack spacing={6} py={6}>
-      <Heading textTransform="capitalize">
+    <Stack spacing={6}>
+      <Heading as="h1" textTransform="capitalize">
         {page.startsWith("operations/my-")
           ? label(page.split("/").pop()!.replace("-", " "))
           : role === "LAB"
@@ -608,7 +608,7 @@ function View() {
           </Button>
           <SimpleGrid minChildWidth="180px" spacing={3}>
             {rows.map((r) => (
-              <Box key={r.ward} p={3} borderWidth="1px">
+              <Box key={r.ward} p={3} borderWidth="1px" className="clinical-card">
                 <b>{r.ward}</b>
                 <Text>
                   {r.available} available · {r.occupied} occupied
@@ -675,7 +675,7 @@ function View() {
           </Button>
         ))}
       {error && (
-        <Text role="alert" color="red.600">
+        <Text role="alert" color="var(--wl-danger)">
           {error} <Button onClick={() => reload((x) => x + 1)}>Refresh</Button>
         </Text>
       )}
@@ -683,8 +683,8 @@ function View() {
       {data && page === "dashboard" && (
         <SimpleGrid minChildWidth="200px" spacing={4}>
           {Object.entries(data).map(([k, v]) => (
-            <Box key={k} borderWidth="1px" rounded="lg" p={5}>
-              <Text>{k}</Text>
+            <Box key={k} borderWidth="1px" className="metric wl-glass" p={5}>
+              <Text>{label(k)}</Text>
               <Heading>{Number(v).toLocaleString()}</Heading>
             </Box>
           ))}
@@ -877,7 +877,7 @@ function View() {
                   </Text>
                 </Box>
               )}
-              <Button type="submit" colorScheme="teal" isDisabled={busy}>
+              <Button type="submit" className="primary" isDisabled={busy}>
                 {editing
                   ? "Save changes"
                   : page === "dashboard/portal"
@@ -984,7 +984,7 @@ function View() {
       )}
       {page === "visits" &&
         visits.map((v) => (
-          <Box key={v.id} p={4} borderWidth="1px">
+          <Box key={v.id} p={4} borderWidth="1px" className="clinical-card">
             <Heading size="sm">
               #{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}{" "}
               {v.bed}
@@ -1098,7 +1098,7 @@ function View() {
                     >
                       <textarea
                         rows={4}
-                        style={{ width: "100%", border: "1px solid #888" }}
+                        style={{ width: "100%", border: "1px solid var(--wl-muted)" }}
                         required
                         name="summary"
                         placeholder={
@@ -2014,7 +2014,7 @@ function BranchActivity() {
   const [month, choose] = useState(new Date().toISOString().slice(0, 7));
   const [message, show] = useState("");
   return (
-    <Box borderWidth="1px" p={4}>
+    <Box borderWidth="1px" className="clinical-card" p={4}>
       <Heading size="sm">Monthly branch activity (UTC)</Heading>
       <label>
         Report month
@@ -2172,7 +2172,7 @@ function Reconciliation({
     }
   }
   return (
-    <Box p={3} borderWidth="1px">
+    <Box p={3} borderWidth="1px" className="clinical-card">
       <Heading size="sm">Mobile money comparison</Heading>
       <Text>
         Paste one payment per line in ledger currency, for example
@@ -2181,7 +2181,7 @@ function Reconciliation({
       </Text>
       <textarea
         aria-label="Statement entries"
-        style={{ width: "100%", border: "1px solid #888" }}
+        style={{ width: "100%", border: "1px solid var(--wl-muted)" }}
         rows={4}
         value={input}
         maxLength={65000}

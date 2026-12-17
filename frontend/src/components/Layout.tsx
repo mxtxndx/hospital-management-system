@@ -1,20 +1,40 @@
 import { ReactNode, useState, useEffect } from "react";
 import { NavLink, Navigate, useLocation } from "react-router-dom";
+import { WardlineLogo, ThemeToggle } from "./Brand";
 import {
-  MdDashboard,
-  MdPeople,
-  MdDateRange,
-  MdAssignment,
-  MdLocalHospital,
-  MdInventory,
-  MdReceipt,
-  MdShowChart,
-  MdSettings,
-  MdMenu,
-  MdLogout,
-  MdClose,
-  MdOutlineMedicalServices,
-} from "react-icons/md";
+  FiGrid,
+  FiUsers,
+  FiCalendar,
+  FiClipboard,
+  FiPackage,
+  FiFileText,
+  FiTrendingUp,
+  FiSettings,
+  FiMenu,
+  FiLogOut,
+  FiX,
+  FiActivity,
+  FiHome,
+  FiClock,
+  FiDollarSign,
+  FiArchive,
+  FiCreditCard,
+  FiTruck,
+  FiMessageSquare,
+  FiBarChart2,
+  FiUserCheck,
+  FiShield,
+  FiHeart,
+  FiBell,
+  FiPhone,
+  FiAlertTriangle,
+  FiShoppingCart,
+  FiBriefcase,
+  FiList,
+  FiLayers,
+  FiUser,
+  FiKey,
+} from "react-icons/fi";
 import api from "../services/api";
 import Calendar from "../pages/Calendar";
 const sections = [
@@ -144,18 +164,49 @@ const roles: Record<string, string[]> = {
     "dashboard/receipts",
   ],
 };
-const icons: Record<string, typeof MdPeople> = {
-  "": MdDashboard,
-  appointments: MdDateRange,
-  patients: MdPeople,
-  visits: MdAssignment,
-  doctors: MdOutlineMedicalServices,
-  inventory: MdInventory,
-  billing: MdReceipt,
-  "dashboard/stock-outlook": MdShowChart,
-  "dashboard/forecast": MdShowChart,
-  "dashboard/operations": MdShowChart,
-  "medical-records": MdAssignment,
+const icons: Record<string, typeof FiGrid> = {
+  "": FiGrid,
+  appointments: FiCalendar,
+  patients: FiUsers,
+  visits: FiClipboard,
+  doctors: FiActivity,
+  inventory: FiPackage,
+  billing: FiFileText,
+  "visits/beds": FiHome,
+  "inventory/adjustments": FiList,
+  "pharmacy/batches": FiLayers,
+  "pharmacy/prescriptions": FiClipboard,
+  "pharmacy/dispensing": FiPackage,
+  "pharmacy/recalls": FiAlertTriangle,
+  "operations/claims": FiShield,
+  "operations/leave": FiClock,
+  "operations/payroll": FiDollarSign,
+  "operations/payables": FiArchive,
+  "operations/settlements": FiCreditCard,
+  "operations/closeouts": FiBriefcase,
+  "operations/purchases": FiShoppingCart,
+  "operations/suppliers": FiTruck,
+  "operations/shifts": FiCalendar,
+  "operations/my-shifts": FiClock,
+  "operations/my-leave": FiCalendar,
+  "operations/my-pay": FiDollarSign,
+  "billing/receipts": FiCreditCard,
+  "dashboard/stock-outlook": FiTrendingUp,
+  "dashboard/forecast": FiTrendingUp,
+  "dashboard/operations": FiBarChart2,
+  "dashboard/occupancy": FiHome,
+  "dashboard/cashbook": FiDollarSign,
+  "dashboard/previews": FiMessageSquare,
+  "medical-records": FiFileText,
+  users: FiUserCheck,
+  "dashboard/links": FiUser,
+  "dashboard/audit": FiShield,
+  "dashboard/portal": FiHeart,
+  "dashboard/contact": FiPhone,
+  "dashboard/medicines": FiPackage,
+  "dashboard/reports": FiFileText,
+  "dashboard/reminders": FiBell,
+  "dashboard/receipts": FiCreditCard,
 };
 export default function Layout({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -248,17 +299,15 @@ export default function Layout({ children }: { children: ReactNode }) {
           onClick={() => setOpen(false)}
         />
       )}
-      <aside className={open ? "expanded" : ""}>
-        <strong>
-          <MdLocalHospital /> HMS
-        </strong>
+      <aside className={open ? "wl-glass expanded" : "wl-glass"}>
+        <WardlineLogo />
         {sections.map(
           ([section, links]) =>
             links.some(allowed) && (
               <section key={section}>
                 <small>{section}</small>
                 {links.filter(allowed).map((p) => {
-                  const Icon = icons[p] || MdSettings;
+                  const Icon = icons[p] || FiSettings;
                   return (
                     <NavLink
                       end
@@ -276,24 +325,26 @@ export default function Layout({ children }: { children: ReactNode }) {
         )}
         <PasswordChange />
         <button onClick={logout}>
-          <MdLogout />
+          <FiLogOut />
           Sign out
         </button>
       </aside>
       <main>
-        <header>
+        <header className="wl-glass">
           <button
             className="menu"
             aria-label="Navigation"
+            aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
-            {open ? <MdClose /> : <MdMenu />}
+            {open ? <FiX /> : <FiMenu />}
           </button>
           <b>{display[path]}</b>
           <span>
             {user.branch && <b>{user.branch} · </b>}
             {user.name} · {user.role}
           </span>
+          <ThemeToggle />
         </header>
         <article>
           {path === "appointments" ? (
@@ -325,18 +376,12 @@ function PasswordChange() {
           ).showModal();
         }}
       >
-        <MdSettings />
+        <FiKey />
         Change password
       </button>
       <dialog
         id="password-change"
-        style={{
-          margin: "auto",
-          padding: 20,
-          color: "#123",
-          borderRadius: 12,
-          maxWidth: "95vw",
-        }}
+
         onClose={(e) => e.currentTarget.querySelector("form")?.reset()}
       >
         <form
@@ -382,7 +427,6 @@ function PasswordChange() {
                 ][i]
               }
               <input
-                style={{ border: "1px solid #888", padding: 6 }}
                 name={name}
                 type="password"
                 autoComplete={
@@ -400,15 +444,9 @@ function PasswordChange() {
             </label>
           ))}
           {error && <p role="alert">{error}</p>}
-          <button
-            style={{ color: "#fff", background: "#15635c", padding: 8 }}
-            disabled={busy}
-          >
-            Update password
-          </button>
+          <button disabled={busy}>Update password</button>
           <button
             type="button"
-            style={{ color: "#123" }}
             disabled={busy}
             onClick={(e) => e.currentTarget.closest("dialog")?.close()}
           >

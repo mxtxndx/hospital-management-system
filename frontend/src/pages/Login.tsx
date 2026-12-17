@@ -1,3 +1,4 @@
+import { ThemeToggle, WardlineLogo } from '../components/Brand'
 import {
     Box,
     Button,
@@ -8,12 +9,8 @@ import {
     Heading,
     Text,
     useToast,
-    Container,
-    IconButton,
-    useColorMode,
-    Flex,
+
 } from '@chakra-ui/react'
-import { SunIcon, MoonIcon } from '@chakra-ui/icons'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authAPI } from '../services/api'
@@ -23,7 +20,6 @@ const Login = () => {
     const [otp,setOtp]=useState('')
     const [password, setPassword] = useState('')
     const [isLoading, setIsLoading] = useState(false)
-    const { colorMode, toggleColorMode } = useColorMode()
     const navigate = useNavigate()
     const toast = useToast()
 
@@ -60,34 +56,17 @@ const Login = () => {
     }
 
     return (
-        <Box minH="100vh">
-            <Flex p={4} justify="space-between" align="center">
-                <Heading size="md" color="brand.500">🏥 HMS</Heading>
-                <IconButton
-                    aria-label="Toggle Theme"
-                    icon={colorMode === 'light' ? <MoonIcon /> : <SunIcon />}
-                    onClick={toggleColorMode}
-                    variant="ghost"
-                />
-            </Flex>
-
-            <Container maxW="container.sm" centerContent py={10}>
-                <Box
-                    p={8}
-                    width="100%"
-                    maxWidth="400px"
-                    borderWidth={1}
-                    borderRadius={8}
-                    boxShadow="lg"
-                    bg="white"
-                    _dark={{ bg: 'gray.800', borderColor: 'gray.700' }}
-                >
+        <main className="login">
+            <ThemeToggle />
+            <div className="login-frame wl-glass">
+                <section className="identity">
+                    <WardlineLogo />
+                    <p>One patient,<br/>one record,<br/><em>every desk.</em></p>
+                </section>
+                <Box className="login-panel">
                     <VStack spacing={4} align="flex-start">
-                        <Heading size="lg">Login to HMS</Heading>
-                        <Text fontSize="sm" color="gray.600" _dark={{ color: 'gray.400' }}>
-                            Enter your credentials to access the system
-                        </Text>
-
+                        <Heading as="h1">Welcome back</Heading>
+                        <Text>Sign in to your Wardline account.</Text>
                         <form onSubmit={handleLogin} style={{ width: '100%' }}>
                             <VStack spacing={4}>
                                 <FormControl isRequired>
@@ -96,7 +75,7 @@ const Login = () => {
                                         type="email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="admin@hms.local"
+                                        placeholder="you@example.com"
                                     />
                                 </FormControl>
 
@@ -109,10 +88,19 @@ const Login = () => {
                                         placeholder="********"
                                     />
                                 </FormControl>
-<FormControl><FormLabel>Authenticator code (if enabled)</FormLabel><Input inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)} maxLength={6}/></FormControl>
+                                <FormControl>
+                                    <FormLabel>Authenticator code (if enabled)</FormLabel>
+                                    <Input
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                        value={otp}
+                                        onChange={e => setOtp(e.target.value)}
+                                        maxLength={6}
+                                    />
+                                </FormControl>
 
                                 <Button
-                                    colorScheme="brand"
+                                    className="primary"
                                     width="100%"
                                     type="submit"
                                     isLoading={isLoading}
@@ -123,8 +111,8 @@ const Login = () => {
                         </form>
                     </VStack>
                 </Box>
-            </Container>
-        </Box>
+            </div>
+        </main>
     )
 }
 
