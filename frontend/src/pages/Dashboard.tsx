@@ -300,6 +300,13 @@ function View() {
     }
   }
   const rows = Array.isArray(data) ? data : [];
+  const [queueTime, setQueueTime] = useState(Date.now);
+  useEffect(() => {
+    if (page !== "visits") return;
+    setQueueTime(Date.now());
+    const timer = window.setInterval(() => setQueueTime(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, [page]);
   const [visitStage, stage] = useState("OPEN");
   const [term, findVisit] = useState("");
   const visits =
@@ -948,6 +955,14 @@ function View() {
               #{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}{" "}
               {v.bed}
             </Heading>
+            {v.createdAt && (
+              <Text fontSize="sm" mt={1}>
+                Checked in <time dateTime={v.createdAt}>{new Date(v.createdAt).toLocaleString()}</time>
+                {v.status === "WAITING" && (
+                  <strong> · Waiting {Math.max(0, Math.floor((queueTime - Date.parse(v.createdAt)) / 60000))} min</strong>
+                )}
+              </Text>
+            )}
             {v.events?.map((event: any) => (
               <Box key={event.id}>
                 {new Date(event.createdAt).toLocaleString()} · {event.kind} —{" "}
