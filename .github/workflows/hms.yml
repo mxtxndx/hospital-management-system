@@ -41,6 +41,14 @@ jobs:
         working-directory: backend
       - run: npm run test:foundation --workspace=backend
       - run: npm run test:postgres --workspace=backend
+      - name: Rehearse encrypted PostgreSQL recovery on synthetic data
+        run: node --test backend/archive.test.cjs
+        env:
+          PGHOST: 127.0.0.1
+          PGDATABASE: hms_test
+          PGUSER: hms_ci
+          PGPASSWORD: ephemeral_ci_only
+          PG_BIN: /usr/lib/postgresql/16/bin
       - run: npm run frontend:build
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
