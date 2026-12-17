@@ -27,3 +27,30 @@ for (const width of [320, 1366]) {
     await expect(summary).toHaveText("Showing 1 of 3 visits");
   });
 }
+
+for (const [role, prefix, label] of [
+  ["LAB", "LAB", "Lab"],
+  ["RADIOLOGY", "IMAGING", "Imaging"],
+]) {
+  test(role + " tracks the latest matching order through returns", async ({page}) => {
+    await page.clock.setFixedTime(new Date("2030-01-01T10:00:00Z"));
+    await page.addInitScript(role => {
+      localStorage.setItem("access_token", "test");
+      localStorage.setItem("user", JSON.stringify({ role, name: "Demo" }));
+    }, role);
+    const visit = {
+      id:"demo",ticket:1,patient:{name:"Demo"},doctor:{user:{name:"Test"}},
+      status:prefix+"_PENDING", events:[
+        {id:"a",kind:prefix+"_ORDER",createdAt:"2030-01-01T06:00:00Z"},
+        {id:"b",kind:prefix+"_ORDER",createdAt:"2030-01-01T08:30:00Z"},
+        {id:"c",kind:prefix+"_RETURN",createdAt:"2030-01-01T09:50:00Z"},
+      ],
+    };
+    await page.route("**/api/**",r=>r.fulfill({json:[
+      visit, {...visit,id:"other",ticket:2,events:[]},
+    ]}));
+    await page.goto("/visits");
+    await expect(page.getByText(label + " order · 1 h 30 min since request")).toBeVisible();
+    await expect(page.getByText(/since request/)).toHaveCount(1);
+  });
+}

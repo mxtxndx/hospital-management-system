@@ -1,3 +1,4 @@
+import { OrderTime } from "../components/OrderTime";
 import { AppointmentDownload } from "../components/AppointmentDownload";
 import { useEffect, useState } from "react";
 import {
@@ -1079,6 +1080,7 @@ function View() {
               #{v.ticket} · {v.patient.name} · {v.doctor.user.name} · {v.status}{" "}
               {v.bed}
             </Heading>
+            <OrderTime status={v.status} events={v.events} now={queueTime} />
             {v.createdAt && (
               <Text fontSize="sm" mt={1}>
                 Checked in{" "}
