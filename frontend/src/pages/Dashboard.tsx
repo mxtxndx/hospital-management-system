@@ -308,7 +308,23 @@ function View() {
       setBusy(false);
     }
   }
-  const rows = Array.isArray(data) ? data : [];
+  const [accountQuery, setAccountQuery] = useState("");
+  const [accountRole, setAccountRole] = useState("");
+  const [accountState, setAccountState] = useState("");
+  function clearAccounts() {
+    setAccountQuery("");
+    setAccountRole("");
+    setAccountState("");
+  }
+  useEffect(clearAccounts, [page]);
+  const records = Array.isArray(data) ? data : [];
+  const query = accountQuery.trim().toLowerCase();
+  const rows = page !== "users" ? records : records.filter((account) =>
+    (!accountRole || account.role === accountRole) &&
+    (!accountState || account.suspended === (accountState === "suspended")) &&
+    [account.name, account.email].some(value =>
+      String(value ?? "").toLowerCase().includes(query)),
+  );
   const [queueTime, setQueueTime] = useState(Date.now);
   useEffect(() => {
     if (page !== "visits") return;
@@ -345,7 +361,7 @@ function View() {
     if (typeof value !== "object") return String(value);
     return value.email || value.user?.name || value.name || empty;
   };
-  const cols = Object.keys(rows[0] || {}).filter(
+  const cols = Object.keys(records[0] || {}).filter(
     (k) =>
       ![
         "id",
@@ -1218,6 +1234,32 @@ function View() {
               )}
           </Box>
         ))}
+      {admin && page === "users" && Array.isArray(data) && (
+        <Box className="clinical-card" as="section" aria-label="Account filters">
+          <SimpleGrid minChildWidth="180px" spacing={4} alignItems="end">
+            <label>Find by name or email
+              <Input type="search" value={accountQuery}
+                onChange={e => setAccountQuery(e.target.value)} />
+            </label>
+            <label>Filter by role
+              <Select value={accountRole} onChange={e => setAccountRole(e.target.value)}>
+                <option value="">All roles</option>
+                {Array.from(new Set<string>(records.map(r => r.role))).sort().map(role =>
+                  <option key={role} value={role}>{role}</option>)}
+              </Select>
+            </label>
+            <label>Account status
+              <Select value={accountState} onChange={e => setAccountState(e.target.value)}>
+                <option value="">All accounts</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+              </Select>
+            </label>
+            <Button onClick={clearAccounts}>Clear filters</Button>
+          </SimpleGrid>
+          <Text mt={4} role="status">Showing {rows.length} of {records.length} accounts</Text>
+        </Box>
+      )}
       {page !== "visits" && Array.isArray(data) && (
         <TableContainer>
           <Table>
@@ -1979,7 +2021,7 @@ function View() {
               ))}
             </Tbody>
           </Table>
-          {!rows.length && "No entries"}
+          {!rows.length && (page === "users" && records.length ? "No matching accounts. Clear filters to see all accounts." : "No entries")}
         </TableContainer>
       )}
       {page === "patients" && (
