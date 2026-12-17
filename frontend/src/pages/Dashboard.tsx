@@ -383,6 +383,23 @@ function View() {
         "userId",
       ].includes(k),
   );
+  const [tableSearch, setTableSearch] = useState("");
+  useEffect(() => setTableSearch(""), [page]);
+  const searchable = [
+    "billing", "billing/receipts", "medical-records", "visits/beds",
+    "pharmacy/batches", "inventory", "operations/claims", "operations/payroll",
+    "operations/purchases", "dashboard/reports", "dashboard/receipts",
+    "dashboard/medicines", "dashboard/forecast", "dashboard/stock-outlook",
+  ].includes(page);
+  const tableQuery = searchable ? tableSearch.trim().toLowerCase() : "";
+  const displayCell = (record: any, column: string) =>
+    ["date", "starts", "ends", "createdAt"].includes(column) && record[column]
+      ? new Date(record[column]).toLocaleString()
+      : cellText(record[column], "—");
+  const tableRows = tableQuery
+    ? rows.filter(row => cols.some(column =>
+        displayCell(row, column).toLowerCase().includes(tableQuery)))
+    : rows;
   const next: Record<string, string[]> = {
     DRAFT: ["SUBMITTED"],
     SUBMITTED: ["APPROVED", "REJECTED"],
@@ -1281,6 +1298,19 @@ function View() {
           <Text mt={4} role="status">Showing {rows.length} of {records.length} accounts</Text>
         </Box>
       )}
+      {searchable && Array.isArray(data) && (
+        <Box className="clinical-card">
+          <label>Search loaded rows
+            <Input type="search" value={tableSearch}
+              onChange={event => setTableSearch(event.target.value)} />
+          </label>
+          <Text role="status" my={2}>
+            Showing {tableRows.length} of {rows.length} rows
+            {tableQuery && " · Filtered view. Totals and CSV exports remain unchanged."}
+          </Text>
+          {tableSearch && <Button onClick={() => setTableSearch("")}>Clear search</Button>}
+        </Box>
+      )}
       {page !== "visits" && Array.isArray(data) && (
         <TableContainer>
           <Table>
@@ -1297,7 +1327,7 @@ function View() {
               </Tr>
             </Thead>
             <Tbody>
-              {rows.map((r) => (
+              {tableRows.map((r) => (
                 <Tr key={r.id || r.receipt || JSON.stringify(r)}>
                   {page === "patients" && role !== "DOCTOR" && (
                     <Td>
@@ -1614,10 +1644,7 @@ function View() {
                             Send SMS
                           </Button>
                         )}
-                      {["date", "starts", "ends", "createdAt"].includes(k) &&
-                      r[k]
-                        ? new Date(r[k]).toLocaleString()
-                        : cellText(r[k], "—")}
+                      {displayCell(r, k)}
                     </Td>
                   ))}
                   {page === "dashboard/portal" && (
@@ -2042,6 +2069,7 @@ function View() {
               ))}
             </Tbody>
           </Table>
+          {rows.length > 0 && !tableRows.length && "No matching rows. Clear search to see all loaded rows."}
           {!rows.length && (page === "users" && records.length ? "No matching accounts. Clear filters to see all accounts." : "No entries")}
         </TableContainer>
       )}
