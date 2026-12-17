@@ -146,6 +146,8 @@ test("live patient export and booking, then administrator registration, booking 
     await page.getByRole("link", { name: "My contact", exact: true }).click();
     await page.getByRole("button", { name: "Allow SMS reminders" }).click();
     await page.getByRole("button", { name: "Withdraw SMS consent" }).click();
+    // Wait for the refreshed contact panel before expanding its history.
+    await expect(page.getByText("SMS reminders are currently off.")).toBeVisible();
     await page.getByText("Your last 20 SMS choices").click();
     await expect(page.getByText(/Withdrew consent/)).toBeVisible();
     await expect(page.getByText(/Allowed reminders/)).toBeVisible();
