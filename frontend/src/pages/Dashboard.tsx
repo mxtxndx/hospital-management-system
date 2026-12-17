@@ -1,3 +1,4 @@
+import { AppointmentDownload } from "../components/AppointmentDownload";
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -1657,7 +1658,7 @@ function View() {
                         r.status === "BOOKED" &&
                         Date.parse(r.date) > Date.now() && (
                           <>
-                            {" "}
+                            <AppointmentDownload date={r.date} />
                             <form
                               onSubmit={async (e) => {
                                 e.preventDefault();
