@@ -244,6 +244,18 @@ test("live patient export and booking, then administrator registration, booking 
       await expect(
         page.getByRole("cell", { name: expected, exact: true }).first(),
       ).toBeVisible();
+      if (section === "Staff leave") {
+        const leave = page.getByRole("row").filter({ hasText: code });
+        const decision = leave.getByLabel("Next status");
+        await expect(decision).toHaveValue("");
+        await leave.getByRole("button", { name: "Save" }).click();
+        expect(await decision.evaluate(el => el.validity.valueMissing)).toBe(true);
+        await expect(leave.getByText("SUBMITTED", { exact: true })).toBeVisible();
+        await decision.selectOption("REJECTED");
+        await leave.getByRole("button", { name: "Save" }).click();
+        await expect(leave.getByText("REJECTED", { exact: true })).toBeVisible();
+        await expect(decision).toHaveCount(0);
+      }
     }
     const payrollFile = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export CSV" }).click();

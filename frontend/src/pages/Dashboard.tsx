@@ -1936,7 +1936,14 @@ function View() {
                               />
                             </>
                           ) : action === "status" ? (
-                            <Select name="status" defaultValue={r.status}>
+                            <Select
+                              key={r.status}
+                              name="status"
+                              required
+                              defaultValue=""
+                              aria-label="Next status"
+                              placeholder="Choose action"
+                            >
                               {(next[r.status] || []).map((s) => (
                                 <option key={s}>{s}</option>
                               ))}
