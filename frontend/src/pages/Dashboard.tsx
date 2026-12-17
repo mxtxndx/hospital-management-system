@@ -19,6 +19,30 @@ import {
 import { useLocation } from "react-router-dom";
 import api from "../services/api";
 
+function downloadCsv(filename: string, cells: unknown[][]) {
+  const escapeCell = (v: unknown) => {
+    const text = String(v ?? "");
+    return (
+      '"' +
+      (/^[\s]*[=+@-]/.test(text) && !/^[-]?[0-9.]+$/.test(text)
+        ? "'"
+        : "") +
+      text.split('"').join('""') +
+      '"'
+    );
+  };
+  const csv = cells
+    .map((row) => row.map(escapeCell).join(","))
+    .join("\r\n");
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+}
+
 const forms: Record<string, string[]> = {
   "operations/my-leave": ["category", "starts", "ends"],
   "operations/my-shifts": [],
@@ -609,30 +633,10 @@ function View() {
         rows.length > 0 && (
           <Button
             onClick={() => {
-              const escapeCell = (v: unknown) => {
-                const text = String(v ?? "");
-                return (
-                  '"' +
-                  (/^[\s]*[=+@-]/.test(text) && !/^[-]?[0-9.]+$/.test(text)
-                    ? "'"
-                    : "") +
-                  text.split('"').join('""') +
-                  '"'
-                );
-              };
-              const csv = [
+              downloadCsv(page.split("/").pop() + ".csv", [
                 cols,
-                ...rows.map((row) => cols.map((k) => cellText(row[k]))),
-              ]
-                .map((row) => row.map(escapeCell).join(","))
-                .join("\r\n");
-              const anchor = document.createElement("a");
-              anchor.href = URL.createObjectURL(
-                new Blob([csv], { type: "text/csv;charset=utf-8" }),
-              );
-              anchor.download = page.split("/").pop() + ".csv";
-              anchor.click();
-              setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+                ...rows.map(row => cols.map(k => cellText(row[k]))),
+              ]);
             }}
           >
             Export CSV
@@ -2216,7 +2220,15 @@ function Reconciliation({
   }[];
 }) {
   const [input, setInput] = useState("");
-  const [outcome, setOutcome] = useState<string[]>([]);
+  const [outcome, setOutcome] = useState<string[][]>([]);
+  const [invalid, setInvalid] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const issues = outcome.filter(row => row[3] !== "Matched");
+  function resetComparison() {
+    setOutcome([]);
+    setInvalid(false);
+    setOnlyIssues(false);
+  }
   function compare() {
     const receipts = new Map(
       rows.filter((r) => r.reference).map((r) => [r.reference, r]),
@@ -2253,13 +2265,13 @@ function Reconciliation({
               : cents(String(receipt.amount)) !== cents(value)
                 ? "Amount mismatch"
                 : "Matched";
-        return method + " " + ref + " · " + result;
+        return [method, ref, value, result];
       });
       setOutcome(results);
+      setInvalid(false);
     } catch {
-      setOutcome([
-        "Check the format, positive amounts and duplicate references. Maximum 500 lines.",
-      ]);
+      resetComparison();
+      setInvalid(true);
     }
   }
   return (
@@ -2278,23 +2290,42 @@ function Reconciliation({
         maxLength={65000}
         onChange={(e) => {
           setInput(e.target.value);
-          setOutcome([]);
+          resetComparison();
         }}
       />
       <Button onClick={compare}>Compare receipts</Button>
       <Button
         onClick={() => {
           setInput("");
-          setOutcome([]);
+          resetComparison();
         }}
       >
         Clear entries
       </Button>
-      <div role="status">
-        {outcome.map((line) => (
-          <Text key={line}>{line}</Text>
-        ))}
-      </div>
+      {invalid && <Text role="alert">
+        Check the format, positive amounts and duplicate references. Maximum 500 lines.
+      </Text>}
+      {outcome.length > 0 && (
+        <Stack spacing={3} mt={4}>
+          <Text role="status">
+            {outcome.length - issues.length} matched · {issues.length} exceptions · {outcome.length} total
+          </Text>
+          {issues.length > 0 && (
+            <>
+              <Button aria-pressed={onlyIssues} onClick={() => setOnlyIssues(!onlyIssues)}>
+                {onlyIssues ? "Show all entries" : "Show exceptions only"}
+              </Button>
+              <Text>Exception files contain payment references. Store them securely.</Text>
+              <Button onClick={() => downloadCsv("statement-exceptions.csv", [
+                ["Method", "Reference", "Statement amount", "Result"], ...issues,
+              ])}>Download exceptions CSV</Button>
+            </>
+          )}
+          {(onlyIssues ? issues : outcome).map(([method, ref, amount, result]) => (
+            <Text key={ref} overflowWrap="anywhere">{method} {ref} · {result} · {amount}</Text>
+          ))}
+        </Stack>
+      )}
     </Box>
   );
 }
