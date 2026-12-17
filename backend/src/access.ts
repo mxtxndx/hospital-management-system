@@ -1,5 +1,5 @@
 import { Query } from "@nestjs/common";
-import { IsOptional, IsIn } from "class-validator";
+import { IsOptional, IsIn, Matches } from "class-validator";
 import { dispatch, gateway, message } from "./reminder";
 import { IsBoolean } from "class-validator";
 class AccountState {
@@ -17,6 +17,8 @@ import {
 } from "@nestjs/common";
 import { IsUUID, IsISO8601, Length } from "class-validator";
 class AuditFilter {
+  @IsOptional() @Matches(/^[1-9]\d{3}-\d{2}-\d{2}$/) @IsISO8601({ strict: true }) from?: string;
+  @IsOptional() @Matches(/^[1-9]\d{3}-\d{2}-\d{2}$/) @IsISO8601({ strict: true }) through?: string;
   @IsOptional()
   @IsIn(["REQUEST", "SUCCESS", "FAILED", "DENIED"])
   outcome?: string;

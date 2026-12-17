@@ -70,3 +70,19 @@ test('admin production login requires a fresh authenticator code',async t=>{
  assert.equal((await service.validateUser('a','sample',code)).id,'sample')
  await assert.rejects(service.validateUser('a','sample',code))
 })
+
+test("audit dates include the final UTC day and retain paging", async () => {
+  const { AuditService } = require("./dist/audit/audit.service");
+  let query;
+  const svc = new AuditService({ auditLog: { findMany: async args => {
+    query = args;
+    return [];
+  } } });
+  await svc.getLogs({ from: "2024-02-28", through: "2024-02-29", cursor: "a", outcome: "FAILED" });
+  assert.deepEqual(query.where.createdAt, {
+    gte: new Date("2024-02-28T00:00:00Z"), lt: new Date("2024-03-01T00:00:00Z"),
+  });
+  assert.equal(query.cursor.id, "a");
+  assert.equal(query.where.action.startsWith, "FAILED ");
+  await assert.rejects(svc.getLogs({from:"2024-03-01",through:"2024-02-29"}), /end date/);
+});

@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
@@ -13,17 +13,26 @@ export class AuditService {
 
   async getLogs(
     filter: {
+      from?: string;
+      through?: string;
       outcome?: string;
       target?: string;
       cursor?: string;
       actor?: string;
     } = {},
   ) {
+    if (filter.from && filter.through && filter.from > filter.through) {
+      throw new BadRequestException("The end date must be on or after the start date");
+    }
     const rows = await this.prisma.auditLog.findMany({
       where: {
         action: filter.outcome
           ? { startsWith: filter.outcome + " " }
           : undefined,
+        createdAt: filter.from || filter.through ? {
+          gte: filter.from ? new Date(filter.from) : undefined,
+          lt: filter.through ? new Date(Date.parse(filter.through) + 86400000) : undefined,
+        } : undefined,
         targetId: filter.target,
         userId: filter.actor,
       },

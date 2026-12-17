@@ -482,10 +482,17 @@ function View() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const from = String(fields.get("from"));
+              const through = String(fields.get("through"));
+              if (from && through && from > through) {
+                setError("Choose an end date on or after the start date.");
+                return;
+              }
               setHistory([]);
               applyAudit(
                 Object.fromEntries(
-                  Array.from(new FormData(e.currentTarget)).filter(
+                  Array.from(fields).filter(
                     ([, value]) => value,
                   ),
                 ),
@@ -511,7 +518,15 @@ function View() {
               placeholder="Exact target ID"
               aria-label="Target ID"
             />
+            <SimpleGrid minChildWidth="180px" spacing={4} my={4}>
+              <label>From date (UTC)<Input type="date" min="1000-01-01" max="9999-12-31" name="from" /></label>
+              <label>Through date (UTC)<Input type="date" min="1000-01-01" max="9999-12-31" name="through" /></label>
+            </SimpleGrid>
             <Button type="submit">Search audit log</Button>
+            <Button type="reset" onClick={() => {
+              setHistory([]);
+              applyAudit({});
+            }}>Clear audit filters</Button>
           </form>
           <Box>
             <Button
