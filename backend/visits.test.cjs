@@ -76,3 +76,22 @@ test("weekday baseline uses aggregate demand only", async () => {
     [2, 0, 0, 0, 0, 0, 0],
   );
 });
+
+test("forecast counts UTC boundaries and preserves empty weeks", async () => {
+  const { Summary } = require("./dist/access");
+  const day = 86400000;
+  const db = { visit: { findMany: async ({ where }) => {
+    const end = +where.createdAt.lt;
+    return [-28 * day, -14 * day, -7 * day, -6 * day - 1, -1]
+      .map(offset => ({ createdAt: new Date(end + offset) }));
+  } } };
+  const rows = await new Summary(db, {}).forecast();
+  const first = rows[0];
+  assert.deepEqual([first.oneWeekAgo, first.twoWeeksAgo, first.threeWeeksAgo,
+    first.fourWeeksAgo], [2, 1, 0, 1]);
+  assert.equal(first.expectedVisits, 1);
+  assert.equal(first.daysWithVisits, 3);
+  assert.equal(rows[1].daysWithVisits, 0);
+  assert.equal(rows[6].oneWeekAgo, 1);
+  assert.equal(rows.reduce((sum, r) => sum + r.visitsLastFourMatchingWeekdays, 0), 5);
+});

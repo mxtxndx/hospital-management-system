@@ -680,11 +680,15 @@ function View() {
         </Text>
       )}
       {page === "dashboard/forecast" && (
-        <Text>
-          Daily visits based on the previous four matching weekdays in UTC.
-          Missing days count as zero. Incomplete history can underestimate
-          demand.
-        </Text>
+        <Box className="clinical-card">
+          <Heading size="sm">How to read the forecast</Heading>
+          <Text mt={2}>
+            Expected visits are the rounded average of the last four matching
+            weekdays in UTC. Each weekly count is relative to the date in that row.
+            Days with visits counts how many of those four days recorded any visits.
+            A zero may mean missing data. Incomplete history can underestimate demand.
+          </Text>
+        </Box>
       )}
       {page === "dashboard/portal" &&
         ["demographics", "bundle"].map((kind) => (

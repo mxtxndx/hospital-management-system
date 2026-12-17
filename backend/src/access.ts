@@ -814,15 +814,24 @@ export class Summary {
       where: { createdAt: { gte: new Date(+end - 28 * day), lt: end } },
       select: { createdAt: true },
     });
+    const daily = Array<number>(28).fill(0);
+    for (const { createdAt } of visits) {
+      const offset = Math.floor((+createdAt - +end) / day) + 28;
+      if (offset >= 0 && offset < daily.length) daily[offset]++;
+    }
     return Array.from({ length: 7 }, (_, index) => {
       const date = new Date(+end + index * day);
-      const volume = visits.filter(
-        (v) => v.createdAt.getUTCDay() === date.getUTCDay(),
-      ).length;
+      const counts = [21, 14, 7, 0].map(offset => daily[index + offset]);
+      const volume = counts.reduce((sum, count) => sum + count, 0);
       return {
         dateUTC: date.toISOString().slice(0, 10),
         visitsLastFourMatchingWeekdays: volume,
         expectedVisits: Math.round(volume / 4),
+        oneWeekAgo: counts[0],
+        twoWeeksAgo: counts[1],
+        threeWeeksAgo: counts[2],
+        fourWeeksAgo: counts[3],
+        daysWithVisits: counts.filter(count => count > 0).length,
       };
     });
   }
