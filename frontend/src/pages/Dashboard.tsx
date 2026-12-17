@@ -334,6 +334,8 @@ function View() {
   }, [page]);
   const [visitStage, stage] = useState("OPEN");
   const [term, findVisit] = useState("");
+  const [clinicianName, setClinicianName] = useState("");
+  useEffect(() => setClinicianName(""), [page]);
   const visits =
     page === "visits"
       ? rows.filter((v) => {
@@ -345,6 +347,7 @@ function View() {
           const query = term.trim().toLowerCase();
           return (
             matches &&
+            (!clinicianName || v.doctor.user.name === clinicianName) &&
             (query.startsWith("#")
               ? query === "#" + v.ticket
               : [
@@ -356,6 +359,11 @@ function View() {
           );
         })
       : [];
+  const waiting = visits.filter(v => v.status === "WAITING");
+  const longestWait = waiting.reduce((max, v) => {
+    const minutes = Math.floor((queueTime - Date.parse(v.createdAt)) / 60000);
+    return Number.isFinite(minutes) ? Math.max(max, minutes, 0) : max;
+  }, -1);
   const cellText = (value: any, empty = "") => {
     if (value == null) return empty;
     if (typeof value !== "object") return String(value);
@@ -950,7 +958,7 @@ function View() {
         />
       )}
       {page === "visits" && data && (
-        <Box>
+        <Box className="clinical-card">
           <SimpleGrid spacing={3} minChildWidth="190px">
             <label>
               Visit status
@@ -974,6 +982,16 @@ function View() {
               </Select>
             </label>
             <label>
+              Clinician name
+              <Select value={clinicianName} onChange={e => setClinicianName(e.target.value)}>
+                <option value="">All clinician names</option>
+                {Array.from(new Set<string>([...rows.map(v => v.doctor.user.name), clinicianName]))
+                  .filter(Boolean).sort().map(name => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+              </Select>
+            </label>
+            <label>
               Search visits
               <Input
                 value={term}
@@ -984,11 +1002,14 @@ function View() {
           </SimpleGrid>
           <Text role="status">
             Showing {visits.length} of {rows.length} visits
+            {waiting.length > 0 && <> · {waiting.length} waiting</>}
+            {longestWait >= 0 && <> · Longest wait {longestWait} min</>}
           </Text>
           <Button
             onClick={() => {
               stage("OPEN");
               findVisit("");
+              setClinicianName("");
             }}
           >
             Reset filters
