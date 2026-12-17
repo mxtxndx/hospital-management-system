@@ -80,3 +80,12 @@ Run from the repository root. Use PostgreSQL client utilities matching your serv
     node backend/archive.cjs restore /protected/unique-name.hmsbackup hms_restore_rehearsal
 
 Use fresh file and database names. Verification authenticates the encrypted bytes. Restore verifies first and then uses a new database and a single transaction. A failed restore can leave an empty database. Only restore archives from trusted sources. This covers the database, excluding ownership, grants and external attachment files. Restore to a separate test environment and check permissions and application data before considering a cutover. Scheduling, off-site storage, retention and key rotation remain operator responsibilities.
+
+## Wardline tools that work without a provider
+
+- In Audit log, use From date and Through date for inclusive UTC calendar days. Filters apply to subsequent pages. Clear audit filters returns to the newest entries.
+- In My care, download one future booked appointment as an iCalendar file. In My shifts, download the current and upcoming shift times. These files are unencrypted and omit personal names, departments and clinical notes. Imports are snapshots. Remove an old copy before importing a changed schedule to avoid duplicates.
+- The lab and imaging worklists show elapsed time from the latest matching order when that event is visible. Returning a result for correction does not restart the timer. The browser clock drives the elapsed time. Refresh the queue to fetch changes. This indicator does not set clinical priority.
+- On Receipts, administrators can narrow a local statement comparison to exceptions and download them as CSV. The file contains references and statement amounts. Protect it like the original statement. An exception reflects the loaded ledger and does not confirm provider status.
+- Ward occupancy lists available room and bed codes at the time of refresh. An entry does not reserve the bed. Admission and transfer still check availability.
+- The seven-day forecast lists visits one to four weeks before each forecast date, relative to UTC midnight. Days with visits counts nonzero observations. A zero can indicate either no activity or missing records.

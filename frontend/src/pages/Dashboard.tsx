@@ -1,5 +1,5 @@
 import { OrderTime } from "../components/OrderTime";
-import { AppointmentDownload } from "../components/AppointmentDownload";
+import { AppointmentDownload, ShiftDownload } from "../components/AppointmentDownload";
 import { useEffect, useState } from "react";
 import {
   Box,
@@ -477,6 +477,9 @@ function View() {
         "dashboard/medicines",
       ].includes(page) && (
         <Button onClick={() => window.print()}>Print report</Button>
+      )}
+      {page === "operations/my-shifts" && rows.length > 0 && (
+        <ShiftDownload shifts={rows} />
       )}
       {page === "dashboard/audit" && (
         <>
