@@ -517,3 +517,17 @@
     box-shadow: none !important;
   }
 }
+
+.shell article .date-jump {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  align-items: end;
+}
+.date-jump input {
+  display: block;
+  margin-top: var(--wl-space-1);
+}
+.schedule .date-jump button {
+  background: var(--wl-sky);
+}

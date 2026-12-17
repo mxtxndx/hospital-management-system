@@ -35,6 +35,16 @@ for (const width of [1366, 390])
       });
     });
     await page.goto("/appointments");
+    const jump = page.getByLabel("Jump to date");
+    const today = await jump.inputValue();
+    await page.getByLabel("Filter by doctor").selectOption("d");
+    await jump.fill("2032-02-29");
+    await page.getByRole("button", { name: "Go to date" }).click();
+    await expect(page.getByLabel("2032-02-29")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Filter by doctor")).toHaveValue("d");
+    await page.getByLabel("Filter by doctor").selectOption("");
+    await page.getByRole("button", { name: "Today" }).click();
+    await expect(jump).toHaveValue(today);
     await page.getByLabel("Next month").click();
     await page.getByText("Book appointment").click();
     await page.locator("[name=patient]").selectOption("p");

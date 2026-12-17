@@ -632,6 +632,37 @@ export default function Calendar({
                 </button>
               </div>
             </div>
+            <form
+              className="bar date-jump"
+              key={key(day)}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const value = new FormData(event.currentTarget).get("jump");
+                if (!value || busy || queued || editing !== undefined) return;
+                const target = new Date(String(value) + "T12:00:00");
+                if (key(target) !== value) return;
+                select(target);
+                fail("");
+              }}
+            >
+              <label>
+                Jump to date
+                <input
+                  type="date"
+                  name="jump"
+                  min="1000-01-01"
+                  max="9999-12-31"
+                  defaultValue={key(day)}
+                  required
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={busy || !!queued || editing !== undefined}
+              >
+                Go to date
+              </button>
+            </form>
             <div className="month">
               {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
                 <small key={d}>{d}</small>
