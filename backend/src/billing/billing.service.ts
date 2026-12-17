@@ -139,7 +139,32 @@ export class BillingService {
     cashierId: string,
     method = "CASH",
     reference?: string,
+    requestId?: string,
   ) {
+    const replay = async () => {
+      if (!requestId) return null;
+      const receipt = await this.prisma.payment.findUnique({
+        where: { id: requestId },
+      });
+      if (!receipt) return null;
+      if (
+        receipt.billId !== id ||
+        receipt.cashierId !== cashierId ||
+        receipt.method !== method ||
+        receipt.reference !== (reference?.trim() || null) ||
+        !receipt.amount.equals(amount) ||
+        receipt.reversesId ||
+        (await this.prisma.payment.findUnique({
+          where: { reversesId: requestId },
+        }))
+      )
+        throw new ConflictException(
+          "Payment changed or reversed. Check receipts before retrying.",
+        );
+      return receipt;
+    };
+    const existing = await replay();
+    if (existing) return existing;
     if (method !== "CASH" && !reference?.trim())
       throw new ConflictException("Reference required");
     const gatewayVerifiedAt = await verifyMobile(
@@ -164,6 +189,7 @@ export class BillingService {
         if (!changed.count) throw new ConflictException("Refresh balance");
         return tx.payment.create({
           data: {
+            ...(requestId ? { id: requestId } : {}),
             amount,
             cashierId,
             billId: id,
@@ -173,7 +199,16 @@ export class BillingService {
           },
         });
       })
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
+        if (
+          requestId &&
+          (error instanceof ConflictException ||
+            (error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === "P2002"))
+        ) {
+          const receipt = await replay();
+          if (receipt) return receipt;
+        }
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
           error.code === "P2002" &&

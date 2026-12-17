@@ -143,9 +143,9 @@ test("live patient export and booking, then administrator registration, booking 
     );
     expect(bundle.resourceType).toBe("Bundle");
     expect(bundle.entry[0].resource.id).toBe(patient.id);
-    await page.getByRole("link", {name:"My contact", exact:true}).click();
-    await page.getByRole("button", { name:"Allow SMS reminders" }).click();
-    await page.getByRole("button", { name:"Withdraw SMS consent" }).click();
+    await page.getByRole("link", { name: "My contact", exact: true }).click();
+    await page.getByRole("button", { name: "Allow SMS reminders" }).click();
+    await page.getByRole("button", { name: "Withdraw SMS consent" }).click();
     await page.getByText("Your last 20 SMS choices").click();
     await expect(page.getByText(/Withdrew consent/)).toBeVisible();
     await expect(page.getByText(/Allowed reminders/)).toBeVisible();
@@ -176,14 +176,20 @@ test("live patient export and booking, then administrator registration, booking 
     await page.getByRole("button", { name: "Save appointment" }).click();
     await expect(page.getByText(name, { exact: true })).toBeVisible();
     const waitingVisit = await db.visit.create({
-      data: { doctorId: doctor.id, patientId: patient.id, status: "WAITING",
-        createdAt: new Date(Date.now() - 15 * 60000) },
+      data: {
+        doctorId: doctor.id,
+        patientId: patient.id,
+        status: "WAITING",
+        createdAt: new Date(Date.now() - 15 * 60000),
+      },
     });
     const closedVisit = await db.visit.create({
       data: { doctorId: doctor.id, patientId: patient.id, status: "CLOSED" },
     });
     await page.getByRole("link", { name: "Visit queue", exact: true }).click();
-    await page.getByPlaceholder("#ticket, name or bed").fill("#" + waitingVisit.ticket);
+    await page
+      .getByPlaceholder("#ticket, name or bed")
+      .fill("#" + waitingVisit.ticket);
     await expect(page.getByText(/Waiting 15 min/)).toBeVisible();
     await page
       .getByPlaceholder("#ticket, name or bed")
@@ -262,6 +268,31 @@ test("live patient export and booking, then administrator registration, booking 
       .filter({ hasText: "Line items" });
     await invoice.locator("summary").click();
     await expect(invoice.getByText(/Second item/)).toBeVisible();
+    const paymentIds = [];
+    await page.route("**/api/billing/*/payment", async (route) => {
+      paymentIds.push(route.request().postDataJSON().requestId);
+      const response = await route.fetch({
+        url: route.request().url().replace("http://127.0.0.1:5189/api", base),
+      });
+      if (paymentIds.length === 1) return route.abort();
+      return route.fulfill({ response });
+    });
+    await invoice.getByPlaceholder("Payment").fill("2");
+    const savePayment = invoice.getByRole("button", {
+      name: "Save",
+      exact: true,
+    });
+    await savePayment.click();
+    await expect(page.getByText(/Payment not confirmed/)).toBeVisible();
+    await savePayment.click();
+    await expect(invoice.getByPlaceholder("Payment")).toHaveValue("");
+    expect(paymentIds[0]).toBeTruthy();
+    expect(paymentIds).toEqual([paymentIds[0], paymentIds[0]]);
+    expect(
+      (
+        await db.payment.findUniqueOrThrow({ where: { id: paymentIds[0] } })
+      ).amount.toString(),
+    ).toBe("2");
     await page.getByRole("link", { name: "Ward occupancy" }).click();
     await expect(
       page.getByRole("progressbar", { name: "Test occupancy", exact: true }),

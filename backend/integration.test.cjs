@@ -709,10 +709,40 @@ test("clinical access and revocation", async (t) => {
     await db.consentEvent.count({ where: { patientId: mine.id } }),
     3,
   );
-  await db.consentEvent.create({data:{patientId:mine.id,actorId:doc.userId,enabled:false}});
+  await db.consentEvent.create({
+    data: { patientId: mine.id, actorId: doc.userId, enabled: false },
+  });
   const history = (await summary.details(patientReq))[0].consentEvents;
-  assert.deepEqual(history.map(event=>event.enabled), [true,false,true]);
-  assert.deepEqual(Object.keys(history[0]).sort(), ["createdAt","enabled"]);
+  assert.deepEqual(
+    history.map((event) => event.enabled),
+    [true, false, true],
+  );
+  assert.deepEqual(Object.keys(history[0]).sort(), ["createdAt", "enabled"]);
+  const retryBill = await billing.create({
+    patientId: mine.id,
+    items: [{ description: "Retry test", amount: 50 }],
+  });
+  const key = randomUUID();
+  const charge = (amount = 10, actor = doc.userId) =>
+    billing.recordPayment(retryBill.id, amount, actor, "CASH", undefined, key);
+  const receipts = await Promise.all([charge(), charge()]);
+  assert.deepEqual(
+    receipts.map((row) => row.id),
+    [key, key],
+  );
+  assert.equal((await charge()).id, key);
+  await assert.rejects(charge(11), /changed or reversed/);
+  await assert.rejects(charge(10, randomUUID()), /changed or reversed/);
+  assert.equal(
+    (await billing.findOne(retryBill.id)).paidAmount.toString(),
+    "10",
+  );
+  await billing.reverse(key, "Test reversal", doc.userId);
+  await assert.rejects(charge(), /changed or reversed/);
+  assert.equal(
+    (await billing.findOne(retryBill.id)).paidAmount.toString(),
+    "0",
+  );
   await db.bindBranch(process.env.HMS_BRANCH || "local");
   await assert.rejects(db.bindBranch("unrelated-site"), /different branch/);
   const jwt = app.get(require("@nestjs/jwt").JwtService);

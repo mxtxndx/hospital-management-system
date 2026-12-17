@@ -279,6 +279,10 @@ function View() {
       }));
     }
     try {
+      if (url.endsWith("/payment")) {
+        form.dataset.requestId ||= crypto.randomUUID();
+        body.requestId = form.dataset.requestId;
+      }
       await api.request({
         url,
         method: editing ? "PUT" : patch ? "PATCH" : "POST",
@@ -286,6 +290,7 @@ function View() {
       });
       setEditing(null);
       if (page === "billing" && !patch) setCharges([blankItem()]);
+      delete form.dataset.requestId;
       form.reset();
       chooseDoctor("");
       reload((x) => x + 1);
@@ -294,7 +299,11 @@ function View() {
         setError(e.response.data.message);
         return;
       }
-      setError("Unable to save. Check the values and refresh before retrying.");
+      setError(
+        url.endsWith("/payment")
+          ? "Payment not confirmed. Retry unchanged in this form, or check receipts before starting another payment."
+          : "Unable to save. Check the values and refresh before retrying.",
+      );
     } finally {
       setBusy(false);
     }
@@ -502,17 +511,29 @@ function View() {
           >
             {rows[0].smsOptIn ? "Withdraw SMS consent" : "Allow SMS reminders"}
           </Button>
-          <Text mt={2}>SMS reminders are currently {rows[0].smsOptIn ? "enabled" : "off"}.</Text>
+          <Text mt={2}>
+            SMS reminders are currently {rows[0].smsOptIn ? "enabled" : "off"}.
+          </Text>
           <details>
             <summary>Your last 20 SMS choices</summary>
-            <Text fontSize="sm">Automatic resets after contact changes are excluded.</Text>
-            {rows[0].consentEvents?.length ? rows[0].consentEvents.map(
-              (choice: { createdAt: string; enabled: boolean }, index: number) => (
-                <Text key={index}>
-                  {choice.enabled ? "Allowed reminders" : "Withdrew consent"} · {new Date(choice.createdAt).toLocaleString()}
-                </Text>
-              ),
-            ) : <Text>No choices recorded yet.</Text>}
+            <Text fontSize="sm">
+              Automatic resets after contact changes are excluded.
+            </Text>
+            {rows[0].consentEvents?.length ? (
+              rows[0].consentEvents.map(
+                (
+                  choice: { createdAt: string; enabled: boolean },
+                  index: number,
+                ) => (
+                  <Text key={index}>
+                    {choice.enabled ? "Allowed reminders" : "Withdrew consent"}{" "}
+                    · {new Date(choice.createdAt).toLocaleString()}
+                  </Text>
+                ),
+              )
+            ) : (
+              <Text>No choices recorded yet.</Text>
+            )}
           </details>
         </Box>
       )}
@@ -970,9 +991,20 @@ function View() {
             </Heading>
             {v.createdAt && (
               <Text fontSize="sm" mt={1}>
-                Checked in <time dateTime={v.createdAt}>{new Date(v.createdAt).toLocaleString()}</time>
+                Checked in{" "}
+                <time dateTime={v.createdAt}>
+                  {new Date(v.createdAt).toLocaleString()}
+                </time>
                 {v.status === "WAITING" && (
-                  <strong> · Waiting {Math.max(0, Math.floor((queueTime - Date.parse(v.createdAt)) / 60000))} min</strong>
+                  <strong>
+                    {" "}
+                    · Waiting{" "}
+                    {Math.max(
+                      0,
+                      Math.floor((queueTime - Date.parse(v.createdAt)) / 60000),
+                    )}{" "}
+                    min
+                  </strong>
                 )}
               </Text>
             )}

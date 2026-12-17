@@ -150,6 +150,7 @@ export class MoveBooking {
 }
 
 export class Settlement extends Payment {
+  @ValidateIf((_, v) => v !== undefined) @IsUUID("4") requestId?: string;
   @IsIn(["CASH", "CARD", "BANK", "MTN", "AIRTEL", "INSURANCE"]) method!: string;
   @ValidateIf((_, v) => v !== undefined) @Length(1, 128) reference?: string;
 }

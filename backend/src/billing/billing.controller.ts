@@ -55,6 +55,7 @@ export class BillingController {
       req.user.id,
       body.method,
       body.reference,
+      body.requestId,
     );
   }
 
