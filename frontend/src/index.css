@@ -531,3 +531,10 @@
 .schedule .date-jump button {
   background: var(--wl-sky);
 }
+
+.bed-list-toggle {
+  min-height: var(--wl-touch);
+  padding-block: var(--wl-space-2);
+  color: var(--wl-primary);
+  cursor: pointer;
+}

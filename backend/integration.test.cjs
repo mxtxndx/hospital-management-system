@@ -208,9 +208,14 @@ test("clinical access and revocation", async (t) => {
         );
       await change(false);
       assert.equal((await wardCounts()).occupancyPercent, null);
+      assert.deepEqual((await wardCounts()).availableBeds, []);
       await action("ADMIT", 409);
       await change(true);
+      assert.deepEqual((await wardCounts()).availableBeds, [
+        { room: testBed.room, code: testBed.code },
+      ]);
       await action("ADMIT");
+      assert.deepEqual((await wardCounts()).availableBeds, []);
       await action("TRANSFER", 409);
       const second = await db.visit.create({
         data: {

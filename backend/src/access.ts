@@ -768,9 +768,13 @@ export class Summary {
         maintenance: number;
         available: number;
         occupancyPercent: number | null;
+        availableBeds: { room: string; code: string }[];
       }>
     >`
  SELECT b.ward,count(*)::int AS beds,
+ coalesce(jsonb_agg(jsonb_build_object('room', b.room, 'code', b.code)
+    ORDER BY b.room, b.code) FILTER (WHERE b.serviceable AND v.id IS NULL),
+    '[]'::jsonb) AS "availableBeds",
  count(v.id)::int AS occupied,
  (count(*) FILTER(WHERE NOT b.serviceable AND v.id IS NULL))::int AS maintenance,
  (count(*) FILTER(WHERE b.serviceable AND v.id IS NULL))::int AS available,

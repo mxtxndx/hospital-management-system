@@ -401,6 +401,7 @@ function View() {
         "updatedAt",
         "items",
         "consentEvents",
+        "availableBeds",
         "attachments",
         "amendments",
         "patientId",
@@ -659,6 +660,17 @@ function View() {
                 <Text>
                   {r.available} available · {r.occupied} occupied
                 </Text>
+                <Text>{r.maintenance} under maintenance</Text>
+                {r.availableBeds?.length > 0 && (
+                  <details>
+                    <summary className="bed-list-toggle">View available beds</summary>
+                    {r.availableBeds.map((bed: { room: string; code: string }) => (
+                      <Text key={bed.code} overflowWrap="anywhere">
+                        Room {bed.room} · Bed {bed.code}
+                      </Text>
+                    ))}
+                  </details>
+                )}
                 {r.occupancyPercent !== null && (
                   <progress
                     style={{ width: "100%" }}
