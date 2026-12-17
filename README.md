@@ -1,12 +1,25 @@
-# Hospital Management System (HMS)
+# Wardline Hospital Management System (HMS)
 
 > Development branch. Use synthetic data. Read [current setup, testing and limitations](FOUNDATION.md) before running the application. The original overview below predates the roadmap migrations.
 
 A modern, secure, and scalable Hospital Management System built with **NestJS**, **React**, **TypeScript**, **Prisma**, and **PostgreSQL**.
 
-## Screenshot
+## Wardline frontend design
 
-![HMS login screen](docs/screenshots/hms-login.png)
+[**Open the Wardline Brand Kit 1.0 (PDF)**](docs/Wardline-Brand-Kit.pdf) · [Frontend contribution rules](frontend/AGENTS.md) · [Design tokens](frontend/src/theme/tokens.css)
+
+All frontend changes follow Wardline’s Clinical Glass design system. Use the official logos, locally hosted Outfit, shared theme tokens and labelled outline icons. Reserve glass for navigation and summary surfaces. Keep clinical data, forms and alerts opaque in both themes.
+
+![Wardline sign-in screen in the light theme](docs/screenshots/wardline-login.png)
+
+Before submitting a frontend change, run the following from the repository root after installing dependencies and the Playwright browser.
+
+```sh
+cd frontend
+npx playwright test wardline.spec.ts
+```
+
+The local configuration defaults to Microsoft Edge. Set `HMS_BROWSER=chromium` to use Playwright Chromium as GitHub Actions does. The [HMS verification workflow](.github/workflows/hms.yml) runs these checks alongside the full browser suite. Include desktop and mobile examples with synthetic data for visual changes.
 
 ## Engineering Evidence
 

@@ -1,5 +1,7 @@
 # HMS Project - Copilot Instructions
 
+For every frontend change, follow [Wardline frontend rules](../frontend/AGENTS.md) and the [brand kit](../docs/Wardline-Brand-Kit.pdf). Run the Wardline browser checks before submitting.
+
 ## Project Overview
 Hospital Management System (HMS) - A monorepo project with:
 - **Backend**: NestJS + Prisma + PostgreSQL

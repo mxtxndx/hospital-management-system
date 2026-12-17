@@ -27,6 +27,28 @@ for (const width of [1366, 390, 320]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
+      await expect(page.locator("body")).toHaveCSS("font-family", /Outfit Variable/);
+      const violations = await page.evaluate(() => {
+        const problems: string[] = [];
+        const dark = document.documentElement.dataset.theme === "dark";
+        const surface = dark ? "rgb(13, 41, 58)" : "rgb(255, 255, 255)";
+        for (const el of document.querySelectorAll(
+          ".login-panel, article form, .clinical-card, .schedule section, [role=alert]",
+        )) {
+          const style = getComputedStyle(el);
+          if (style.backgroundColor !== surface || style.backdropFilter !== "none")
+            problems.push(el.tagName + " needs a solid clinical surface");
+        }
+        for (const el of document.querySelectorAll(
+          "button, aside a, input:not([type=hidden]), select",
+        )) {
+          const rect = el.getBoundingClientRect();
+          if (el.getClientRects().length && (rect.width < 44 || rect.height < 44))
+            problems.push(el.tagName + " below 44px");
+        }
+        return problems;
+      });
+      expect(violations, name).toEqual([]);
       if (process.env.WARDLINE_SHOTS)
         await page.screenshot({
           path: process.env.WARDLINE_SHOTS + "/" + name + width + ".png",
@@ -38,7 +60,13 @@ for (const width of [1366, 390, 320]) {
     await page
       .locator(".wordmark")
       .evaluate((img: HTMLImageElement) => img.decode());
+    await expect(page.locator(".wordmark")).toHaveAttribute(
+      "src", "/brand/wardline-lockup-color.svg",
+    );
     await inspect("login");
+    expect(await page.evaluate(() => Array.from(document.fonts).some(
+      font => font.family.includes("Outfit") && font.status === "loaded",
+    ))).toBe(true);
     await page.keyboard.press("Tab");
     await expect(page.locator(".theme-toggle")).toBeFocused();
     await page.getByRole("button", { name: "Use dark theme" }).click();
