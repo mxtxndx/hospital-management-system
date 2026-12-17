@@ -342,6 +342,7 @@ function View() {
         "id",
         "updatedAt",
         "items",
+        "consentEvents",
         "attachments",
         "amendments",
         "patientId",
@@ -501,6 +502,18 @@ function View() {
           >
             {rows[0].smsOptIn ? "Withdraw SMS consent" : "Allow SMS reminders"}
           </Button>
+          <Text mt={2}>SMS reminders are currently {rows[0].smsOptIn ? "enabled" : "off"}.</Text>
+          <details>
+            <summary>Your last 20 SMS choices</summary>
+            <Text fontSize="sm">Automatic resets after contact changes are excluded.</Text>
+            {rows[0].consentEvents?.length ? rows[0].consentEvents.map(
+              (choice: { createdAt: string; enabled: boolean }, index: number) => (
+                <Text key={index}>
+                  {choice.enabled ? "Allowed reminders" : "Withdrew consent"} · {new Date(choice.createdAt).toLocaleString()}
+                </Text>
+              ),
+            ) : <Text>No choices recorded yet.</Text>}
+          </details>
         </Box>
       )}
       {page === "dashboard/operations" && admin && <BranchActivity />}

@@ -664,7 +664,16 @@ export class Summary {
   @Get("contact") async details(@Req() req: any) {
     return this.db.patient.findMany({
       where: { accountId: req.user.id },
-      select: { contact: true, smsOptIn: true },
+      select: {
+        contact: true,
+        smsOptIn: true,
+        consentEvents: {
+          where: { actorId: req.user.id },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 20,
+          select: { createdAt: true, enabled: true },
+        },
+      },
     });
   }
   @Get("medicines") async medicines(@Req() req: any) {

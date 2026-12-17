@@ -709,6 +709,10 @@ test("clinical access and revocation", async (t) => {
     await db.consentEvent.count({ where: { patientId: mine.id } }),
     3,
   );
+  await db.consentEvent.create({data:{patientId:mine.id,actorId:doc.userId,enabled:false}});
+  const history = (await summary.details(patientReq))[0].consentEvents;
+  assert.deepEqual(history.map(event=>event.enabled), [true,false,true]);
+  assert.deepEqual(Object.keys(history[0]).sort(), ["createdAt","enabled"]);
   await db.bindBranch(process.env.HMS_BRANCH || "local");
   await assert.rejects(db.bindBranch("unrelated-site"), /different branch/);
   const jwt = app.get(require("@nestjs/jwt").JwtService);

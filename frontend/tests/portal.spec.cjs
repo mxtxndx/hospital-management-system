@@ -143,6 +143,12 @@ test("live patient export and booking, then administrator registration, booking 
     );
     expect(bundle.resourceType).toBe("Bundle");
     expect(bundle.entry[0].resource.id).toBe(patient.id);
+    await page.getByRole("link", {name:"My contact", exact:true}).click();
+    await page.getByRole("button", { name:"Allow SMS reminders" }).click();
+    await page.getByRole("button", { name:"Withdraw SMS consent" }).click();
+    await page.getByText("Your last 20 SMS choices").click();
+    await expect(page.getByText(/Withdrew consent/)).toBeVisible();
+    await expect(page.getByText(/Allowed reminders/)).toBeVisible();
     const adminEmail = randomUUID() + "@example.org";
     await db.user.create({
       data: { name: "Admin", email: adminEmail, passwordHash, role: "ADMIN" },
