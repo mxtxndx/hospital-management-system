@@ -1,0 +1,17 @@
+{
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{backend/dist/**,node_modules/.prisma/client/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
